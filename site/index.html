@@ -47,12 +47,12 @@
       <div class="copy">
         <h1><img src="assets/title.webp" width="1277" height="344" alt="酒馆手记" fetchpriority="high"></h1>
         <p class="subtitle"><span></span>炉石传说 · 酒馆战棋助手<span></span></p>
-        <p class="pitch">招募时看选牌建议，交手后记住对手阵容。<br>随时问问 AI 教练，下一手该怎么打。</p>
+        <p class="pitch">招募时看选牌建议，交手后记住对手阵容。<br>离线教练免费，AI 按用量计费，1 元起充。</p>
         <div class="actions">
-          <a href="https://s3.fanapi.cc/tavern-releases/v0.3.3/Tavern-0.3.3-Setup-x64.exe" download class="btn primary"><svg><use href="#win"/></svg>下载安装包</a>
-          <a href="https://s3.fanapi.cc/tavern-releases/v0.3.3/Tavern-0.3.3-Portable-x64.zip" download class="btn portable"><svg class="stroke"><use href="#box"/></svg>免安装版</a>
+          <a href="https://s3.fanapi.cc/tavern-releases/v0.4.0/Tavern-0.4.0-Setup-x64.exe" download class="btn primary"><svg><use href="#win"/></svg>下载安装包</a>
+          <a href="https://s3.fanapi.cc/tavern-releases/v0.4.0/Tavern-0.4.0-Portable-x64.zip" download class="btn portable"><svg class="stroke"><use href="#box"/></svg>免安装版</a>
         </div>
-        <div class="spec"><a href="https://github.com/Fansky123/Tavern/releases/tag/v0.3.3" target="_blank" rel="noopener">v0.3.3</a><i></i>Windows 10 / 11 x64<i></i>80.5 MB</div>
+        <div class="spec"><a href="https://github.com/Fansky123/Tavern/releases/tag/v0.4.0" target="_blank" rel="noopener">v0.4.0</a><i></i>Windows 10 / 11 x64<i></i>80.5 MB</div>
         <p class="mobile-note">请在 Windows 电脑上打开此页安装。</p>
       </div>
     </div>
@@ -64,7 +64,7 @@
       <div class="gallery">
         <div class="choices" role="tablist" aria-label="客户端功能" aria-orientation="vertical">
           <button role="tab" aria-selected="true" id="table" aria-controls="screenshot" data-title="实时牌桌"><img src="assets/compass.webp" alt=""><span>实时牌桌<small>看商店、手牌和场上随从，找出能凑对或三连的牌。</small></span></button>
-          <button role="tab" aria-selected="false" id="coach" aria-controls="screenshot" tabindex="-1" data-title="教练问答"><img src="assets/crystal.webp" alt=""><span>教练问答<small>买牌、升本还是调站位？选中局面，用离线教练或会员 AI 提问。</small></span></button>
+          <button role="tab" aria-selected="false" id="coach" aria-controls="screenshot" tabindex="-1" data-title="教练问答"><img src="assets/crystal.webp" alt=""><span>教练问答<small>买牌、升本还是调站位？选中局面，用离线教练或平台 AI 提问。</small></span></button>
           <button role="tab" aria-selected="false" id="rivals" aria-controls="screenshot" tabindex="-1" data-title="对手情报"><img src="assets/tier.webp" alt=""><span>对手情报<small>回看上次交手的阵容与站位，提前为下一次碰面做准备。</small></span></button>
           <button role="tab" aria-selected="false" id="replay" aria-controls="screenshot" tabindex="-1" data-title="对局复盘"><img src="assets/coin.webp" alt=""><span>对局复盘<small>沿时间线回到每次购买和发现，回看当时的选择。</small></span></button>
           <button role="tab" aria-selected="false" id="cards" aria-controls="screenshot" tabindex="-1" data-title="卡牌图鉴"><img src="assets/back.webp" alt=""><span>卡牌图鉴<small>按星级、种族或关键词查找随从与法术。</small></span></button>
@@ -89,14 +89,14 @@
   <section class="questions" id="faq">
     <div class="wrap">
       <h2 class="fancy">常见问题</h2>
-      <details><summary>需要注册或开通会员吗？</summary><p>离线教练、对局复盘和图鉴无需注册即可使用。会员 AI 需要登录并开通对应权益，你也可以在设置中使用自己的兼容接口。联网请求可能产生费用。</p></details>
-      <details><summary>开通会员后，如何在悬浮窗里用 AI？</summary><p>登录后点击「AI 分析当前」，或选择「开启每轮自动」并确认。手记会在本机记住此账号的选择。自动分析每轮招募最多一次，手动重新分析会另外使用额度。顶部显示模型和建议时间，下方保留离线建议。</p></details>
+      <details id="pricing"><summary>哪些功能免费？1 元起充的 AI 怎么计费？</summary><p>离线教练、对局复盘和图鉴无需注册。登录后在「我的钱包」里选择支付方式，1 元起充。两款平台模型共用余额。每次按实际输入和输出 Token 结算，命中缓存的输入只收缓存价。</p><p id="rates" aria-live="polite">在客户端「我的钱包」查看最新模型单价与消费明细。</p></details>
+      <details><summary>如何在悬浮窗里用 AI？</summary><p>选择模型后，点「AI 分析当前」或确认「开启每轮自动」。自动分析每轮招募最多一次，手动重新分析单独计费。切换模型或调整价格后需重新确认自动分析。余额不足时仍可使用离线建议。使用自带接口的费用由相应服务商收取。</p></details>
       <details><summary>最小化后怎么找回手记？</summary><p>点击 Windows 系统托盘中的酒杯图标即可恢复窗口。右键可切换悬浮窗或完全退出。更新前请先退出旧版。</p></details>
       <details><summary>能看到对手手牌或精确卡池余量吗？</summary><p>手记只读取游戏日志里已公开的对局信息。对手阵容取自上次交手，之后可能已经变化。它无法获知对手隐藏手牌或公共卡池中每张牌的精确数量。</p></details>
       <details><summary>一局没打完就显示「日志已截断」怎么办？</summary><p>炉石的默认日志上限可能在对局中途用完。打开手记设置，选择「512 MB 推荐」，打完本局再重启炉石。连续对局共用同一个文件，预计剩余 128 MB 时会提醒你。截断前的牌桌可以回看，后续未写入的记录无法补回。</p></details>
       <details><summary>一直显示「等待炉石日志」怎么办？</summary><p>先确认游戏进入了单人酒馆战棋，打开设置，检查 Logs 目录是否在更新 Power.log。也可以按 <kbd>Ctrl</kbd> + <kbd>O</kbd> 打开已有日志。详细步骤见 <a href="https://github.com/Fansky123/Tavern#日志与存档">日志与存档说明</a>。</p></details>
       <details><summary>对局数据会被上传吗？</summary><p>离线分析在电脑上完成。选择联网问答或开启自动建议后，所选局面和问题会发给对应服务。手记不会自动上传原始日志，也不会代替你操作游戏。不要在问题中填写账号或密码。</p></details>
-      <details><summary>安装包和免安装版有什么区别？</summary><p>两版都包含运行时和离线教练。安装版会添加开始菜单和卸载入口，免安装版解压即可运行。当前版本未进行代码签名，可用 <a href="https://s3.fanapi.cc/tavern-releases/v0.3.3/SHA256SUMS.txt" download>SHA-256 校验文件</a>核对下载内容，或从 <a href="https://github.com/Fansky123/Tavern/releases/tag/v0.3.3">GitHub Releases</a> 下载。</p></details>
+      <details><summary>安装包和免安装版有什么区别？</summary><p>两版都包含运行时和离线教练。安装版会添加开始菜单和卸载入口，免安装版解压即可运行。当前版本未进行代码签名，可用 <a href="https://s3.fanapi.cc/tavern-releases/v0.4.0/SHA256SUMS.txt" download>SHA-256 校验文件</a>核对下载内容，或从 <a href="https://github.com/Fansky123/Tavern/releases/tag/v0.4.0">GitHub Releases</a> 下载。</p></details>
     </div>
   </section>
 </main>

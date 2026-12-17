@@ -31,13 +31,32 @@ public partial class MainWindow {
     await membership.Login(player,secret,false,false);
     await RefreshProfile(true);
     var tier=Environment.GetEnvironmentVariable("TAVERN_QA_TIER")??"premium";
-    if(membership.Current?.User.Tier!=tier||membership.Current.Model!=(tier=="premium"?"gpt-6.3-astra":"gpt-6.2-sol")||membership.Current.Pay)throw new Exception("Unexpected membership");
+    bool metered=Environment.GetEnvironmentVariable("TAVERN_QA_METERED")=="1";
+     if(metered){
+      if(membership.Current is not {Metered:true,Pay:true} wallet||wallet.User.BalanceNano!=10000000000L||!membership.Available)throw new Exception("Wallet not funded");
+      if(ParseFen("1")!=100||ParseFen("1.09")!=109||ParseFen("0.99")!=0||ParseFen("1.999")!=0||ParseFen("1e2")!=0||ParseFen("10001")!=0)throw new Exception("Invalid top-up handling");
+      prefs.MemberAutoFor=prefs.AccountKey(wallet.User.ID);
+      if(MemberAuto)throw new Exception("Old consent reused");
+      await membership.SelectModel(tier);
+      await RefreshProfile(true);
+      if(membership.Current?.User.Choice!=tier||movements?.Items.Length!=1)throw new Exception("Unexpected wallet");
+     }else if(membership.Current?.User.Tier!=tier||membership.Current.Pay)throw new Exception("Unexpected membership");
+     if(membership.Current?.Model!=(tier=="premium"?"gpt-6.3-astra":"gpt-6.2-sol"))throw new Exception("Unexpected model");
     await Shot(this,"member-account");
     if(Environment.GetEnvironmentVariable("TAVERN_QA_REPLY") is string expected){
      Navigate(0);adviceSource=AdviceSource.Member;CoachTab(3);draft="这一步应该怎么买？";Ask();
      await Wait(()=>!waiting&&answer.Length>0,"Member question");
      if(answer!=expected||membership.Current?.Used!=1)throw new Exception("Member answer or usage mismatch");
      await Shot(this,"member-reply");
+      if(metered){
+       long fee=tier=="premium"?2620000:1310000;
+       if(membership.Current.User.BalanceNano!=10000000000L-fee||membership.LastBill?.FeeNano!=fee)throw new Exception("Incorrect client debit");
+       Navigate(5);await RefreshProfile(true);
+       if(movements?.Items.Length!=2||movements.Items[0].DeltaNano!=-fee||membership.Current?.Tokens!=1100)throw new Exception("Incorrect history");
+       await Shot(this,"wallet");
+       Width=920;Height=640;await Shot(this,"wallet-small");Width=1320;Height=854;
+       Navigate(0);
+      }
     }
     await ExitAccount();
     CoachTab(0);

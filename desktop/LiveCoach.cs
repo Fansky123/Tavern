@@ -4,17 +4,18 @@ using static Tavern.Ui;
 
 namespace Tavern;
 public partial class MainWindow {
- bool MemberAuto=>membership.Current is {} profile&&prefs.MemberAutoFor==prefs.AccountKey(profile.User.ID);
+ bool MemberAuto=>membership.Current is {} profile&&prefs.MemberAutoFor==profile.Consent(prefs);
  bool QuotaFull=>membership.Current is {Limit:>0} p&&p.Used>=p.Limit;
  bool reviewLive,reviewMember,reviewFailed;
  string reviewModel="",reviewTime="",reviewTurn="";
  Frame? reviewedFrame;
+ BackendAnswer? reviewBill;
  bool Reviewing=>automatic!=null;
  bool CanAuto=>active&&follow&&manual==null&&!archived&&frame!=null&&game is {Closed:false,Truncated:false,Choosing:false,InCombat:false}&&pendingOptions==null;
  string TurnKey(bool member)=>Preferences.Fingerprint(string.Join('|',member?prefs.MemberAutoFor:"personal",path,game!.Start,game.Sequence,frame!.Round));
  void ClearReview(){
   var request=automatic;automatic=null;request?.Cancel();
-  reviewModel=reviewTime=reviewTurn=autoAnswer="";reviewLive=reviewMember=reviewFailed=false;reviewedFrame=null;
+  reviewModel=reviewTime=reviewTurn=autoAnswer="";reviewLive=reviewMember=reviewFailed=false;reviewedFrame=null;reviewBill=null;
  }
  void RefreshReview(){
   if(closed)return;
@@ -28,15 +29,15 @@ public partial class MainWindow {
   if(membership.Current is not {} me||(!MemberAuto&&!membership.Available)){ShowMain();Members(this,new());return;}
   bool enable=!MemberAuto;
   if(enable&&MessageBox.Show(owner,
-    $"每轮招募自动调用一次 {me.Model}，发送公开牌面并使用会员额度。\n\n在本机为此账号记住选择，随时可关闭。回放、战斗和已结束的对局不会自动请求。",
-    "开启会员 AI 自动分析",MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
-  if(me.User.ID!=membership.Current?.User.ID||closed)return;
+    $"每轮招募自动调用一次 {me.Model}，发送公开牌面。\n{me.PriceHint}。\n\n在本机为此账号记住选择，随时可关闭。回放、战斗和已结束的对局不会自动请求。",
+    "开启平台 AI 自动分析",MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
+  if(me.User.ID!=membership.Current?.User.ID||me.Quote!=membership.Current.Quote||closed)return;
   SetMemberAuto(enable);
  }
  void SetMemberAuto(bool enabled){
   if(membership.Current is not {} p||enabled&&!membership.Available)return;
   ClearReview();autoMark="";
-  prefs.MemberAutoFor=enabled?prefs.AccountKey(p.User.ID):"";
+  prefs.MemberAutoFor=enabled?p.Consent(prefs):"";
   if(enabled){prefs.AutoAI=false;adviceSource=AdviceSource.Member;}
   bool saved=preview!=null||prefs.Save();
   RefreshReview();
@@ -65,7 +66,7 @@ public partial class MainWindow {
    "先给最优先的一步，点名随从。核对当前金币和每步费用，不能超支，不假设免费技能。给一条能执行的路线，简述站位，用短句，90 字以内。";
   var payload=Request(question);
   using var cts=new CancellationTokenSource();
-  automatic=cts;reviewTime=turn.Time;reviewedFrame=turn;reviewLive=live;reviewMember=member;
+  automatic=cts;reviewTime=turn.Time;reviewedFrame=turn;reviewBill=null;reviewLive=live;reviewMember=member;
   reviewTurn=TurnKey(member);reviewModel=member?source!.Model:prefs.Model;
   autoAnswer="";reviewFailed=false;RefreshReview();
   bool Current()=>!closed&&automatic==cts&&!cts.IsCancellationRequested&&frame!=null&&game!=null&&
@@ -73,7 +74,7 @@ public partial class MainWindow {
   try{
    string text=member?await membership.Ask(payload,cts.Token):await coach.Ask(payload,cts.Token);
    if(!Current())return;
-   if(member)reviewModel=membership.Current!.Model;
+   if(member){reviewBill=membership.LastBill;reviewModel=reviewBill?.Model??membership.Current!.Model;Identity();}
    if(string.IsNullOrWhiteSpace(text))throw new AccountError("模型没有返回建议，请重试。");
    autoAnswer=text.Trim();
    reviewFailed=!member&&autoAnswer.StartsWith("请求未完成");
@@ -89,7 +90,7 @@ public partial class MainWindow {
    if(automatic==cts){
     automatic=null;
     RefreshReview();
-    if(page==5&&!showPassword&&!regMode)MemberPage();
+    if(page==5&&!showPassword&&!regMode){if(member)_=RefreshProfile(true);else MemberPage();}
    }
   }
  }
@@ -108,7 +109,7 @@ public partial class MainWindow {
    return b;
   }
   if(entitled||hasReview||coach.AI){
-   string name=member?"会员 AI":"个人 AI";
+   string name=member?"平台 AI":"个人 AI";
    var heading=One(name+"   "+model,13,primary,true,floating?205:203);heading.ToolTip=model;
    var mode=One(Reviewing?"分析中":reviewFailed?"调用失败":MemberAuto||prefs.AutoAI?"每轮自动":"自动分析关",12,reviewFailed?alert:muted,true);
    add(Split(heading,mode));
@@ -119,22 +120,28 @@ public partial class MainWindow {
     add(Tx(Reviewing?"正在分析这份牌面…":autoAnswer,14,reviewFailed?alert:text,!reviewFailed&&!Reviewing,1,6));
    }else if(QuotaFull&&member)add(Tx("今日会员额度已用完，暂用离线建议。",13,alert,false,3,6));
    else if(MemberAuto&&!CanAuto)add(Tx(active?"下轮招募时自动分析。":"仅实时招募自动分析，回放可手动分析。",12.5,muted,false,3,6));
+   if(member&&membership.Current is {Metered:true} acct){
+    var money=reviewBill is {} bill?$"本次 {Nano(bill.FeeNano)}   余额 {Nano(acct.User.BalanceNano)}":$"按 Token 计费   余额 {Nano(acct.User.BalanceNano)}";
+    var cost=Tx(money,12.5,muted,false,2);
+    cost.ToolTip=acct.PriceHint;
+    add(cost);
+   }
    if(entitled){
     var actions=new WrapPanel{Margin=new(0,5,0,0)};
     var ask=ActionButton(Reviewing?"分析中…":reviewFailed?"重试 AI":hasReview?"重新分析":"AI 分析当前",()=>_ = ReviewBoard(true,false),true);
     ask.IsEnabled=!Reviewing&&!waiting&&!QuotaFull;
-    ((Button)ask).ToolTip="发送当前公开牌面，使用一次会员额度";
+    ((Button)ask).ToolTip=membership.Current?.PriceHint;
     actions.Children.Add(ask);
     actions.Children.Add(ActionButton(MemberAuto?"关闭自动":"开启每轮自动",()=>ToggleMemberAuto(floating?overlay??this:this)));
     add(actions);
    }
   }else{
-   var memberButton=ActionButton(signed?"会员中心":"登录用 AI",()=>{ShowMain();if(page!=5)Members(this,new());});
-   string state=signed?(membership.Current==null?"会员状态待确认":"会员 AI 暂不可用"):"登录后使用会员 AI";
+   var memberButton=ActionButton(signed?"我的钱包":"登录用 AI",()=>{ShowMain();if(page!=5)Members(this,new());});
+   string state=signed?(membership.Current==null?"账号状态待确认":membership.Current.Metered&&membership.Current.User.BalanceNano==0?"1 元起充，按 Token 计费":"平台 AI 暂不可用"):"登录后使用平台 AI";
    add(Split(One(state,12.5,muted),memberButton));
   }
   if(floating&&answer!=""){
-   string tag=adviceSource switch{AdviceSource.Member=>"会员 AI 问答",AdviceSource.Personal=>"个人 AI 问答",_=>"离线问答"};
+   string tag=adviceSource switch{AdviceSource.Member=>"平台 AI 问答",AdviceSource.Personal=>"个人 AI 问答",_=>"离线问答"};
    add(Tx(tag+"    "+answer,13,primary,false,6,0));
   }
   add(Divider(8,7,floating?"#A2765031":"#997C5730"));

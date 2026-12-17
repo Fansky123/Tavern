@@ -119,8 +119,8 @@ public partial class MainWindow {
   R(TitleText("系统托盘",23));R(trayMin);R(trayClose);
   R(Tx("点击托盘图标恢复主窗口，右键可开关悬浮窗或完全退出。",13,Soft,false,3,6));
   R(Divider(10,12));
-  R(Split(TitleText("个人模型接口",23),Small("会员中心",()=>Members(this,new()),true)));
-  R(Tx("使用会员 AI 无需填写个人密钥。这里仅用于自带接口。",13,Soft,false,4,3));
+  R(Split(TitleText("个人模型接口",23),Small("我的钱包",()=>Members(this,new()),true)));
+  R(Tx("使用平台 AI 无需填写个人密钥。这里仅用于自带接口。",13,Soft,false,4,3));
   R(Tx("兼容 Chat Completions 的 HTTPS 接口地址",14,Soft,false,9,6));R(endpoint);
   R(Tx("模型名称",14,Soft,false,10,6));R(model);
   R(Tx("API 密钥",14,Soft,false,10,6));R(password);

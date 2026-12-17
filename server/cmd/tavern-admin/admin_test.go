@@ -78,6 +78,21 @@ func (f *rig) edit(action, tier string, days int) {
 	if e != nil {
 		f.Fatal(e)
 	}
+	if action == "grant" {
+		// Seed still-valid pre-0.4 memberships. The admin API no longer sells or grants them.
+		tx, err := f.db.Begin()
+		if err != nil {
+			f.Fatal(err)
+		}
+		defer tx.Rollback()
+		if err = f.grant(tx, u, tier, days); err != nil {
+			f.Fatal(err)
+		}
+		if err = tx.Commit(); err != nil {
+			f.Fatal(err)
+		}
+		return
+	}
 	f.call("PATCH", "admin/users/2", data{"Action": action, "Tier": tier, "Days": days, "Revision": u.Revision}, 200)
 }
 
@@ -185,24 +200,29 @@ func TestEpay(t *testing.T) {
 		t.Fatal("payment defaults")
 	}
 	newRequest := func(method, tier string, amount int) data {
-		return data{"RequestID": token(16), "Tier": tier, "Method": method, "ExpectedDays": 30, "ExpectedAmount": amount}
+		return data{"RequestID": token(16), "Tier": tier, "Method": method, "ExpectedDays": 0, "ExpectedAmount": amount}
 	}
-	req := newRequest("alipay", "standard", 990)
+	req := newRequest("alipay", "topup", 990)
 	f.call("POST", "orders", req, 409)
 	p.Enabled = true
 	p.Merchant = "671001"
 	p.Gateway = "https://pay.example.net"
 	p.Key = token(32)
+	p.Alipay = false
+	p.Wxpay = false
 	f.call("PUT", "admin/payment", data{"Revision": 0, "Value": p}, 400)
-	p.StandardPrice = 990
-	p.PremiumPrice = 2990
+	p.Alipay = true
+	p.Wxpay = true
 	f.call("PUT", "admin/payment", data{"Revision": 0, "Value": p}, 200)
 	f.call("POST", "orders", newRequest("alipay", "standard", 1), 409)
+	for _, amount := range []int{-1, 0, 1, 99, 1000001} {
+		f.call("POST", "orders", newRequest("wxpay", "topup", amount), 400)
+	}
 	first := f.call("POST", "orders", req, 200)
 	if f.call("POST", "orders", req, 200)["ID"] != first["ID"] {
 		t.Fatal("duplicate order")
 	}
-	req["ExpectedAmount"] = 1
+	req["ExpectedAmount"] = 100
 	f.call("POST", "orders", req, 409)
 	req["ExpectedAmount"] = 990
 	original := f.origin
@@ -211,7 +231,7 @@ func TestEpay(t *testing.T) {
 		t.Fatal("payment must be disabled when running locally")
 	}
 	f.origin = original
-	second := f.call("POST", "orders", newRequest("wxpay", "premium", 2990), 200)
+	second := f.call("POST", "orders", newRequest("wxpay", "topup", 2990), 200)
 	checkoutURL, _ := url.Parse(first["URL"].(string))
 	v := checkoutURL.Query()
 	if v.Get("sign") != sign(v, p.Key) || v.Get("money") != "9.90" || checkoutURL.Path != "/submit.php" || v.Get("notify_url") != f.origin+"/api/payment/epay/notify" {
@@ -249,7 +269,7 @@ func TestEpay(t *testing.T) {
 	}
 	wg.Wait()
 	u, _ := f.find(f.db, 2)
-	if failures.Load() > 0 || u.Standard != f.now()+30*day {
+	if failures.Load() > 0 || u.BalanceNano != 990*nanoPerFen || u.Standard != 0 {
 		t.Fatal("duplicate receipt")
 	}
 	if f.applyReceipt(callback(second["ID"], "wxpay", "29.90", "R100")) {
@@ -268,14 +288,20 @@ func TestEpay(t *testing.T) {
 		t.Fatal("callback after rotation", w.Code)
 	}
 	u, _ = f.find(f.db, 2)
-	if u.Premium != f.now()+30*day || u.Standard != f.now()+60*day {
-		t.Fatal("upgrade time")
+	if u.BalanceNano != (990+2990)*nanoPerFen || u.Tier != "free" {
+		t.Fatal("wallet amount")
 	}
 	f.call("POST", "orders", req, 409)
+	if f.call("GET", "ledger", nil, 200)["Total"] != float64(2) {
+		t.Fatal("wallet entries")
+	}
 	if f.call("GET", "orders", nil, 200)["Total"] != float64(2) {
 		t.Fatal("order count")
 	}
 	f.bearer = f.call("POST", "register", credentials{"没有订单", "Password-78789"}, 200)["Token"].(string)
+	if f.call("GET", "ledger", nil, 200)["Total"] != float64(0) {
+		t.Fatal("other user's ledger")
+	}
 	if f.call("GET", "orders", nil, 200)["Total"] != float64(0) {
 		t.Fatal("other user's orders")
 	}

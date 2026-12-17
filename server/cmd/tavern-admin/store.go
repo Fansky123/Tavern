@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS settings(section TEXT PRIMARY KEY, revision INTEGER N
 CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, actor INTEGER NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL, created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS orders(
  id TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id),
- tier TEXT NOT NULL CHECK(tier IN ('standard','premium')), method TEXT NOT NULL,
+ tier TEXT NOT NULL CHECK(tier IN ('standard','premium','topup')), method TEXT NOT NULL,
  amount INTEGER NOT NULL CHECK(amount>0), days INTEGER NOT NULL, created INTEGER NOT NULL,
  paid INTEGER DEFAULT 0 NOT NULL, merchant TEXT NOT NULL, reference TEXT,
  receipt_key BLOB NOT NULL, request_id TEXT NOT NULL, UNIQUE(owner,request_id), UNIQUE(merchant,reference)
@@ -56,6 +56,7 @@ type AI struct {
 	Enabled                                              bool
 	Endpoint, Protocol, StandardModel, PremiumModel, Key string
 	StandardLimit, PremiumLimit                          int
+	StandardRate, PremiumRate                            Rates
 }
 type Pay struct {
 	Enabled, Alipay, Wxpay      bool
@@ -65,7 +66,7 @@ type Pay struct {
 }
 
 func defaults() AI {
-	return AI{Endpoint: "https://ai.midcode.cc/v1", Protocol: "responses", StandardModel: sol, PremiumModel: astra}
+	return AI{Endpoint: "https://ai.midcode.cc/v1", Protocol: "responses", StandardModel: sol, PremiumModel: astra, StandardRate: Rates{Input: 1000, Cache: 50, Output: 5000}, PremiumRate: Rates{Input: 2000, Cache: 100, Output: 10000}}
 }
 func pricing() Pay { return Pay{Days: 30, Alipay: true, Wxpay: true} }
 
@@ -175,6 +176,10 @@ func openStoreWithVault(dir, origin, vaultFile string) (*server, error) {
 			db.Close()
 			return nil, errors.New("无法解密现有配置，请核对原始凭据")
 		}
+	}
+	if e = migrateWallet(db); e != nil {
+		db.Close()
+		return nil, fmt.Errorf("钱包升级失败 %w", e)
 	}
 	var count int
 	if e = db.QueryRow("SELECT count(*) FROM users WHERE admin=1").Scan(&count); e != nil {
@@ -295,14 +300,16 @@ type user struct {
 	Revision                              int
 	Tier                                  string
 	Until                                 int64
+	BalanceNano                           int64
+	Choice                                string
 }
 
-const fields = "u.id,u.name,u.admin,u.blocked,u.standard,u.premium,u.created,u.last_login,u.revision"
+const fields = "u.id,u.name,u.admin,u.blocked,u.standard,u.premium,u.created,u.last_login,u.revision,COALESCE((SELECT balance FROM wallets WHERE owner=u.id),0),COALESCE((SELECT choice FROM wallets WHERE owner=u.id),'standard')"
 
 type row interface{ Scan(...any) error }
 
 func readUser(r row, now int64) (u user, err error) {
-	err = r.Scan(&u.ID, &u.Name, &u.Admin, &u.Blocked, &u.Standard, &u.Premium, &u.Created, &u.LastLogin, &u.Revision)
+	err = r.Scan(&u.ID, &u.Name, &u.Admin, &u.Blocked, &u.Standard, &u.Premium, &u.Created, &u.LastLogin, &u.Revision, &u.BalanceNano, &u.Choice)
 	switch {
 	case u.Premium > now:
 		u.Tier = "premium"

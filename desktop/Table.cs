@@ -218,10 +218,10 @@ public partial class MainWindow {
    button.Padding=new(9,6,9,6);button.Margin=new(0,0,5,4);mode.Children.Add(button);
   }
   Mode("离线教练",AdviceSource.Local);
-  Mode(membership.Available?"会员 AI":"会员中心",AdviceSource.Member);
+  Mode(membership.Available?"平台 AI":"我的钱包",AdviceSource.Member);
   if(coach.AI)Mode("个人接口",AdviceSource.Personal);
   mode.IsEnabled=!waiting;Add(mode);
-  if(adviceSource==AdviceSource.Member)Add(Tx(membership.Available&&membership.Current is {} info?MemberName(info.User.Tier)+"    "+info.Model:"会员 AI 暂不可用，前往会员中心刷新。",13,Pine,true,5));
+  if(adviceSource==AdviceSource.Member)Add(Tx(membership.Available&&membership.Current is {} info?info.Model+(info.Metered?"   余额 "+Nano(info.User.BalanceNano):"   "+MemberName(info.User.Tier)):"平台 AI 暂不可用，前往我的钱包刷新。",13,Pine,true,5));
   var input=new TextBox{Text=draft,MaxLength=450,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,Height=86,Margin=new(0,11,0,8),VerticalContentAlignment=VerticalAlignment.Top,IsEnabled=!waiting};
   input.Background=B("#82FFF3D3");input.Foreground=B(Ink);input.CaretBrush=B(Ink);
   var chips=new WrapPanel();
@@ -235,7 +235,12 @@ public partial class MainWindow {
    send.IsEnabled=SendReady();
    if(Reviewing)Add(Tx("正在分析招募牌面，完成后即可提问。",13,Tea,false,2,6));
   chips.IsEnabled=!waiting;Add(input);Add(chips);Add(send);
-  if(answer.Length>0){Add(Divider());Add(Tx(answer,14,Ink));}
+  if(adviceSource==AdviceSource.Member&&membership.Current is {Metered:true} billed)Add(Tx(billed.PriceHint,12,Tea,false,6));
+   if(answer.Length>0){
+    Add(Divider());Add(Tx(answer,14,Ink));
+    if(adviceSource==AdviceSource.Member&&membership.LastBill is {} receipt&&answer==receipt.Answer)
+     Add(Tx($"本次 {Nano(receipt.FeeNano)}　{receipt.InputTokens+receipt.OutputTokens} Token",12.5,Tea,false,6));
+   }
   Add(Tx("回答对应当前快照。发送后暂停跟踪，点「跟踪最新」即可恢复。",12.5,Tea,false,14));
  }
  async void Ask(){
@@ -247,7 +252,7 @@ public partial class MainWindow {
   try{
     string reply=adviceSource switch{
      AdviceSource.Member when membership.Available=>await membership.Ask(request,cts.Token),
-     AdviceSource.Member=>throw new AccountError("会员 AI 暂不可用，请刷新会员状态。"),
+     AdviceSource.Member=>throw new AccountError("平台 AI 暂不可用，请刷新余额。"),
      AdviceSource.Personal when coach.AI=>await coach.Ask(request,cts.Token),
      AdviceSource.Personal=>throw new AccountError("请先配置个人接口。"),
      _=>(await coach.Analyze(request,cts.Token)).Answer
@@ -255,6 +260,6 @@ public partial class MainWindow {
    if(!cts.IsCancellationRequested&&selected==frame)answer=reply;
   }catch(AccountError ex){if(!cts.IsCancellationRequested){answer=ex.Message;_ = RefreshProfile(false);}}
   catch{if(!cts.IsCancellationRequested)answer="请求失败，请检查服务设置，或改用离线分析。";}
-  finally{if(!cts.IsCancellationRequested&&selected==frame&&!closed){waiting=false;RenderSide();RefreshOverlay();}}
+  finally{if(!cts.IsCancellationRequested&&selected==frame&&!closed){waiting=false;Identity();RenderSide();RefreshOverlay();}}
  }
 }

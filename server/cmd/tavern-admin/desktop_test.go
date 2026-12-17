@@ -25,7 +25,15 @@ func TestDesktopEndToEnd(t *testing.T) {
 	for _, tier := range []string{"standard", "premium"} {
 		t.Run(tier, func(t *testing.T) {
 			f := fixture(t)
-			f.edit("grant", tier, 30)
+			f.gift(1000)
+			p := pricing()
+			p.Enabled = true
+			p.Gateway = "https://pay.example.invalid"
+			p.Merchant = "9876"
+			p.Key = token(26)
+			if err := f.writeSetting(1, "pay", 0, p); err != nil {
+				t.Fatal(err)
+			}
 			if e := f.importAI(token(24)); e != nil {
 				t.Fatal(e)
 			}
@@ -44,10 +52,12 @@ func TestDesktopEndToEnd(t *testing.T) {
 					t.Error("unexpected model or player input")
 				}
 				count.Add(1)
-				b, _ := json.Marshal(data{"output_text": response})
+				b, _ := json.Marshal(data{"output_text": response, "usage": data{"input_tokens": 1000, "input_tokens_details": data{"cached_tokens": 200}, "output_tokens": 100, "total_tokens": 1100}})
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(b)))}, nil
 			})
-			f.origin = "http://127.0.0.1:17818"
+			// Simulate the TLS terminator while the WPF test connects via loopback.
+			f.origin = "https://127.0.0.1:17818"
+			const local = "http://127.0.0.1:17818"
 			l, e := net.Listen("tcp", "127.0.0.1:17818")
 			if e != nil {
 				t.Fatal(e)
@@ -62,7 +72,7 @@ func TestDesktopEndToEnd(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 75*time.Second)
 			defer cancel()
 			command := exec.CommandContext(ctx, exe, "--preview", dir)
-			command.Env = append(os.Environ(), "TAVERN_PLATFORM="+f.origin, "TAVERN_QA_PLAYER=牌桌测试员", "TAVERN_QA_PASSWORD=Test-Account-2026", "TAVERN_QA_TIER="+tier, "TAVERN_QA_REPLY="+response)
+			command.Env = append(os.Environ(), "TAVERN_PLATFORM="+local, "TAVERN_QA_METERED=1", "TAVERN_QA_PLAYER=牌桌测试员", "TAVERN_QA_PASSWORD=Test-Account-2026", "TAVERN_QA_TIER="+tier, "TAVERN_QA_REPLY="+response)
 			if e = command.Run(); e != nil {
 				t.Fatalf("WPF %v, inspect smoke.txt", e)
 			}
@@ -76,6 +86,13 @@ func TestDesktopEndToEnd(t *testing.T) {
 				if b, e := os.ReadFile(filepath.Join(dir, file)); e != nil || string(b) != "OK" {
 					t.Fatalf("check failed: %s", file)
 				}
+			}
+			fee := int64(1310000)
+			if tier == "premium" {
+				fee *= 2
+			}
+			if f.wallet() != 10_000_000_000-fee {
+				t.Fatal("incorrect debit")
 			}
 			var accepted int
 			if e = f.db.QueryRow("SELECT count(*) FROM usage WHERE tier=? AND model=? AND status=200", tier, model).Scan(&accepted); e != nil || accepted != 1 {

@@ -103,10 +103,11 @@ func (s *server) routes() http.Handler {
 	})
 	mux.HandleFunc("GET /payment/return", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprint(w, "<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><title>酒馆手记</title><h2>返回酒馆手记</h2><p>请回到客户端刷新会员状态。实际结果以支付平台通知为准。</p></html>")
+		fmt.Fprint(w, "<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><title>酒馆手记</title><h2>返回酒馆手记</h2><p>请回到客户端刷新余额和订单。实际结果以支付平台通知为准。</p></html>")
 	})
 	mux.HandleFunc("GET /api/payment/epay/notify", s.notify)
 	mux.HandleFunc("POST /api/payment/epay/notify", s.notify)
+	mux.HandleFunc("GET /api/pricing", s.publicRates)
 	mux.HandleFunc("POST /api/register", s.login)
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/admin/login", s.login)
@@ -126,6 +127,10 @@ func (s *server) routes() http.Handler {
 	private("POST /api/logout", s.logout)
 	private("POST /api/password", s.password)
 	private("POST /api/coach", s.coach)
+	private("POST /api/model", s.choose)
+	private("POST /api/analyze", s.analyze)
+	private("GET /api/ledger", s.ledger)
+	private("GET /api/admin/ledger", s.ledger)
 	private("POST /api/orders", s.checkout)
 	private("GET /api/orders", s.orders)
 	mux.HandleFunc("GET /api/admin/session", func(w http.ResponseWriter, r *http.Request) {

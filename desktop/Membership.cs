@@ -8,14 +8,24 @@ using System.Text.Json;
 
 namespace Tavern;
 
-record Member(long ID,string Name,string Tier,long Until,long Standard,long Premium);
-record Profile(Member User,string Model,bool AI,int Limit,int Used,bool Pay,bool Alipay,bool Wxpay,int Days,
-               int StandardPrice,int PremiumPrice,string StandardModel,string PremiumModel);
+record Member(long ID,string Name,string Tier,long Until,long Standard,long Premium,long BalanceNano,string Choice);
+record TokenRate(long Input,long Cache,long Output){
+ public string Line=>$"输入 {Input/1000m:0.###}　缓存 {Cache/1000m:0.###}　输出 {Output/1000m:0.###}";
+}
+record Profile(Member User,string Model,bool AI,int Limit,int Used,bool Pay,bool Alipay,bool Wxpay,
+               string StandardModel,string PremiumModel,bool Metered,string Quote,TokenRate? StandardRate,TokenRate? PremiumRate,long SpentNano,long Tokens){
+ public TokenRate? Rate=>User.Choice=="premium"?PremiumRate:StandardRate;
+ public string Consent(Preferences prefs)=>Metered?Preferences.Fingerprint(prefs.AccountKey(User.ID)+"|token-v1|"+Quote):prefs.AccountKey(User.ID);
+ public string PriceHint=>Metered?$"每百万 Token（元）　{Rate?.Line}":"旧版会员有效期内按原权益使用";
+}
+record Movement(long ID,string Kind,string Ref,string Note,long Created,long DeltaNano,long BalanceNano,string? Model,
+ long? InputTokens,long? CachedTokens,long? OutputTokens,long? InputRate,long? CacheRate,long? OutputRate);
+record Ledger(Movement[] Items,int Total);
 record ClientOrder(string ID,string Tier,int Days,int Amount,string Method,long Created,long Paid);
 record Orders(ClientOrder[] Items,int Total);
 record Checkout(string ID,string URL,int Amount,int Days);
 record LoginResponse(string Token);
-record BackendAnswer(string Model,string Tier,string Answer,int Elapsed);
+record BackendAnswer(string Model,string Tier,string Answer,int Elapsed,long FeeNano,long BalanceNano,long InputTokens,long CachedTokens,long OutputTokens);
 record Problem(string Error);
 sealed class AccountError(string message):Exception(message);
 
@@ -27,7 +37,9 @@ sealed class Membership:IDisposable {
  int generation;
  public Profile? Current {get;private set;}
  public bool SignedIn=>token!="";
- public bool Available=>Current is {AI:true}&&Current.User.Until>DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+ int walletVersion;
+ public BackendAnswer? LastBill {get;private set;}
+ public bool Available=>Current is {AI:true} p&&(p.Metered?p.User.BalanceNano>0&&p.Quote is {Length:64}&&p.Rate!=null:p.User.Until>DateTimeOffset.UtcNow.ToUnixTimeSeconds());
  public string Endpoint=>settings.Platform;
  public Membership(Preferences config,bool persist){
   settings=config;this.persist=persist;
@@ -48,13 +60,13 @@ sealed class Membership:IDisposable {
   if(persist)settings.Save();
  }
  public void Forget(){
-  generation++;token="";settings.Session="";Current=null;
+  generation++;token="";settings.Session="";Current=null;LastBill=null;
   if(persist)settings.Save();
  }
  async Task<T> Call<T>(string route,object? body=null,CancellationToken ct=default){
   int state=generation;
   using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
-  if(route!="coach")timeout.CancelAfter(TimeSpan.FromSeconds(10));
+  if(route!="coach"&&route!="analyze")timeout.CancelAfter(TimeSpan.FromSeconds(10));
   try{
    using var req=new HttpRequestMessage(body==null?HttpMethod.Get:HttpMethod.Post,Endpoint+"/api/"+route);
    if(token!="")req.Headers.Authorization=new("Bearer",token);
@@ -70,7 +82,7 @@ sealed class Membership:IDisposable {
    if(state!=generation||data==null)throw new AccountError("账号状态已更改，请重试。");
    return data;
   }catch(OperationCanceledException)when(!ct.IsCancellationRequested){throw new AccountError("平台响应超时，请稍后重试。");}
-  catch(HttpRequestException){throw new AccountError("无法连接会员服务，请检查后台是否启动。");}
+  catch(HttpRequestException){throw new AccountError("无法连接账号服务，请检查后台是否启动。");}
   catch(JsonException){throw new AccountError("会员服务响应异常，请核对服务地址。");}
  }
  public async Task Login(string name,string password,bool creating,bool remember){
@@ -87,15 +99,37 @@ sealed class Membership:IDisposable {
   try{if(SignedIn)await Call<JsonElement>("logout",new{});}
   finally{Forget();}
  }
- public async Task Refresh(){if(SignedIn)Current=await Call<Profile>("me");}
+ public async Task Refresh(){
+  if(!SignedIn)return;
+  int n=++walletVersion;
+  var profile=await Call<Profile>("me");
+  if(n==walletVersion)Current=profile;
+ }
+ public async Task SelectModel(string choice){
+  await Call<JsonElement>("model",new{Choice=choice});
+  LastBill=null;
+  await Refresh();
+ }
  public async Task ChangePassword(string old,string next){
   await Call<JsonElement>("password",new{Old=old,New=next});Forget();
  }
  public Task<Orders> History(int page)=>Call<Orders>("orders?page="+page);
- public Task<Checkout> Buy(string tier,string method,int price,int days,string requestId)=>Call<Checkout>("orders",new{Tier=tier,Method=method,RequestID=requestId,ExpectedAmount=price,ExpectedDays=days});
+ public Task<Ledger> Movements(int page)=>Call<Ledger>("ledger?page="+page);
+ public Task<Checkout> TopUp(string method,int amount,string requestId)=>Call<Checkout>("orders",new{Tier="topup",Method=method,RequestID=requestId,ExpectedAmount=amount});
  public async Task<string> Ask(object request,CancellationToken ct){
-  var result=await Call<BackendAnswer>("coach",request,ct);
-  if(Current!=null)Current=Current with{Used=Current.Used+1,Model=result.Model};
+  if(!Available||Current is not {} p)throw new AccountError("请先登录并检查余额。");
+  LastBill=null;
+  var result=p.Metered?
+   await Call<BackendAnswer>("analyze",new{p.Quote,RequestID=Guid.NewGuid().ToString("N"),Turn=request},ct):
+   await Call<BackendAnswer>("coach",request,ct);
+  if(Current is {} me&&me.User.ID==p.User.ID){
+   walletVersion++;
+   if(p.Metered){
+    LastBill=result;
+    Current=me with{User=me.User with{BalanceNano=result.BalanceNano},Used=p.Used+1,
+     SpentNano=p.SpentNano+result.FeeNano,Tokens=p.Tokens+result.InputTokens+result.OutputTokens};
+   }else Current=me with{Used=me.Used+1,Model=result.Model};
+  }
   return result.Answer;
  }
  public void Dispose(){generation++;http.Dispose();}

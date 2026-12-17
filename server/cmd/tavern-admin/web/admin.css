@@ -120,3 +120,12 @@ dialog .actions{margin-top:4px}dialog .error:empty{display:none}
  .table td.empty{white-space:normal}
  nav{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}nav svg{display:none}nav a{justify-content:center;padding:8px 1px;font-size:12px}
 }
+.tariff{border-block:1px solid var(--border);padding:15px 0}
+.rate-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.rate-grid input{font-variant-numeric:tabular-nums;min-width:0;padding-inline:8px}
+.tariff strong,.credit{color:var(--teal)}
+.panel summary{cursor:pointer;color:var(--soft)}
+.panel details[open] summary{margin-bottom:12px}
+.metrics strong{font-size:clamp(21px,2.1vw,32px);overflow-wrap:anywhere}
+.metrics small,.details code{overflow-wrap:anywhere}
+@media(max-width:400px){.rate-grid{gap:5px}.rate-grid input{padding-inline:4px}.metrics strong{font-size:20px}}

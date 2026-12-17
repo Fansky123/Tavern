@@ -54,10 +54,10 @@ func TestAdminAndPlayerSessions(t *testing.T) {
 		t.Fatal("grant")
 	}
 	f.edit("revoke", "", 0)
-	if f.call("GET", "me", nil, 200)["Model"] != "" {
+	if result := f.call("GET", "me", nil, 200); result["Metered"] != true || result["Model"] != sol {
 		t.Fatal("revoke")
 	}
-	for _, route := range []string{"admin/log", "admin/summary", "admin/usage", "admin/orders", "admin/users?q=测试", "admin/users?tier=free"} {
+	for _, route := range []string{"admin/log", "admin/summary", "admin/usage", "admin/ledger", "admin/orders", "admin/users?q=测试", "admin/users?tier=free"} {
 		result, _ := json.Marshal(f.call("GET", route, nil, 200))
 		for _, secret := range []string{pwd, next, admin[1], f.bearer, f.cookie.Value} {
 			if strings.Contains(string(result), secret) {

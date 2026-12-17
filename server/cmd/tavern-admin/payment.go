@@ -20,10 +20,10 @@ var tradePattern = regexp.MustCompile("^[-a-zA-Z0-9_.:]{1,120}$")
 var moneyPattern = regexp.MustCompile("^[0-9]{1,8}([.][0-9]{1,2})?$")
 
 func tierName(v string) string {
-	return map[string]string{"standard": "普通会员", "premium": "高级会员", "free": "免费用户"}[v]
+	return map[string]string{"standard": "普通会员", "premium": "高级会员", "free": "按量计费", "topup": "余额充值"}[v]
 }
 func (s *server) canCharge(p Pay) bool {
-	return p.Enabled && strings.HasPrefix(s.origin, "https://") && p.StandardPrice > 0 && p.PremiumPrice > 0 && p.Gateway != "" && p.Merchant != "" && p.Key != "" && (p.Alipay || p.Wxpay)
+	return p.Enabled && strings.HasPrefix(s.origin, "https://") && p.Gateway != "" && p.Merchant != "" && p.Key != "" && (p.Alipay || p.Wxpay)
 }
 func (s *server) paySettings(w http.ResponseWriter, r *http.Request, u user) {
 	p := pricing()
@@ -54,10 +54,7 @@ func (s *server) paySettings(w http.ResponseWriter, r *http.Request, u user) {
 	v := x.Value
 	v.Gateway = strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(v.Gateway), "/"), "/submit.php")
 	v.Merchant = strings.TrimSpace(v.Merchant)
-	if v.Days < 1 || v.Days > 3650 || v.StandardPrice < 0 || v.PremiumPrice < 0 || v.StandardPrice > 1_000_000 || v.PremiumPrice > 1_000_000 {
-		reject(w, 400, "请检查有效天数及价格，单价上限为一万元")
-		return
-	}
+	v.Days, v.StandardPrice, v.PremiumPrice = 0, 0, 0
 	if v.Gateway != "" && !endpoint(v.Gateway) || v.Merchant != "" && !pidPattern.MatchString(v.Merchant) {
 		reject(w, 400, "请使用 HTTPS 网关和数字商户号")
 		return
@@ -80,8 +77,8 @@ func (s *server) paySettings(w http.ResponseWriter, r *http.Request, u user) {
 			reject(w, 400, "先为后台配置公网 HTTPS 回调地址")
 			return
 		}
-		if v.Key == "" || v.Gateway == "" || v.Merchant == "" || v.StandardPrice < 1 || v.PremiumPrice < 1 || (!v.Alipay && !v.Wxpay) {
-			reject(w, 400, "开启收款需要商户信息、两档价格和至少一个支付方式")
+		if v.Key == "" || v.Gateway == "" || v.Merchant == "" || (!v.Alipay && !v.Wxpay) {
+			reject(w, 400, "开启收款需要商户信息和至少一个支付方式")
 			return
 		}
 	}
@@ -141,8 +138,12 @@ func (s *server) checkout(w http.ResponseWriter, r *http.Request, u user) {
 		reject(w, 429, "下单频繁，请稍后再试")
 		return
 	}
-	if !orderPattern.MatchString(req.RequestID) || (req.Tier != "standard" && req.Tier != "premium") {
-		reject(w, 400, "请选择有效会员套餐")
+	if req.Tier != "topup" || req.ExpectedDays != 0 {
+		reject(w, 409, "会员套餐已停售，请升级客户端后按金额充值")
+		return
+	}
+	if !orderPattern.MatchString(req.RequestID) || req.ExpectedAmount < minRecharge || req.ExpectedAmount > maxRecharge {
+		reject(w, 400, "请输入 1 至 10000 元的充值金额，最多两位小数")
 		return
 	}
 	tx, e := s.db.Begin()
@@ -167,18 +168,7 @@ func (s *server) checkout(w http.ResponseWriter, r *http.Request, u user) {
 	o, e := loadOrder(tx.QueryRow(orderSelect+"WHERE owner=? AND request_id=?", u.ID, req.RequestID))
 	g := gateway{p.Gateway, p.Key}
 	if e == sql.ErrNoRows {
-		o = order{id: token(16), owner: u.ID, method: req.Method, tier: req.Tier, days: p.Days, merchant: p.Merchant, amount: p.StandardPrice}
-		if o.tier == "premium" {
-			o.amount = p.PremiumPrice
-		}
-		if req.ExpectedAmount != o.amount || req.ExpectedDays != o.days {
-			reject(w, 409, "会员套餐已经变化，请刷新后确认价格")
-			return
-		}
-		if o.amount <= 0 {
-			reject(w, 409, "该套餐尚未定价")
-			return
-		}
+		o = order{id: token(16), owner: u.ID, method: req.Method, tier: "topup", merchant: p.Merchant, amount: req.ExpectedAmount}
 		o.enc, e = s.seal("receipt:"+o.id, g)
 		if e != nil {
 			fault(w)
@@ -264,10 +254,19 @@ func (s *server) applyReceipt(v url.Values) bool {
 	if e != nil || account.Admin {
 		return false
 	}
-	if s.grant(tx, account, o.tier, o.days) != nil {
+	action := "旧订单开通"
+	if o.tier == "topup" {
+		if o.amount < minRecharge || o.amount > maxRecharge || o.days != 0 {
+			return false
+		}
+		if _, e = s.post(tx, account.ID, "recharge", o.id, o.method, int64(o.amount)*nanoPerFen, nil); e != nil {
+			return false
+		}
+		action = "充值到账"
+	} else if s.grant(tx, account, o.tier, o.days) != nil {
 		return false
 	}
-	if s.audit(tx, account.ID, "支付开通", tierName(o.tier)+" "+o.id) != nil {
+	if s.audit(tx, account.ID, action, tierName(o.tier)+" ¥"+money(o.amount)+" "+o.id) != nil {
 		return false
 	}
 	return tx.Commit() == nil

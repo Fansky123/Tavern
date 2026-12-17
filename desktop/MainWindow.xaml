@@ -80,8 +80,8 @@
       <TextBlock Text="酒馆手记" Foreground="#FFDB8A" FontFamily="KaiTi" FontSize="29" FontWeight="Bold" VerticalAlignment="Center"/>
      </StackPanel>
      <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-      <Button x:Name="MemberButton" Click="Members" Style="{StaticResource Bare}" Margin="0,0,10,0" ToolTip="会员中心">
-       <StackPanel Orientation="Horizontal"><Image Source="Style/tier.png" Width="24" Margin="0,0,5,0" RenderOptions.BitmapScalingMode="HighQuality"/><TextBlock x:Name="MemberLabel" Text="登录 / 会员" FontSize="13" VerticalAlignment="Center"/></StackPanel>
+      <Button x:Name="MemberButton" Click="Members" Style="{StaticResource Bare}" Margin="0,0,10,0" ToolTip="我的钱包">
+       <StackPanel Orientation="Horizontal"><Image Source="Style/tier.png" Width="24" Margin="0,0,5,0" RenderOptions.BitmapScalingMode="HighQuality"/><TextBlock x:Name="MemberLabel" Text="登录 / 钱包" FontSize="13" VerticalAlignment="Center"/></StackPanel>
       </Button>
       <Button x:Name="FloatButton" Click="Float" Padding="13,7" BorderBrush="#B6B887" Background="{StaticResource Aqua}" ToolTip="切换悬浮窗   Ctrl + Alt + T">
        <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8A7;" FontSize="16" Foreground="#B5FFEC" VerticalAlignment="Center" Margin="0,0,8,0"/><TextBlock x:Name="FloatLabel" Text="打开悬浮窗" Foreground="#E7FFF4" FontWeight="SemiBold"/></StackPanel>

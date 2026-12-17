@@ -99,3 +99,27 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 select(0);
+
+// Load only when the player asks for pricing. No account or session is required.
+const pricing = document.getElementById('pricing');
+pricing?.addEventListener('toggle', async () => {
+  if (!pricing.open) return;
+  const box = document.getElementById('rates');
+  const fallback = '在客户端「我的钱包」查看最新模型单价与消费明细。';
+  box.textContent = fallback;
+  try {
+    const result = await fetch('/api/pricing', { cache: 'no-store', credentials: 'omit' });
+    if (!result.ok) return;
+    const current = await result.json();
+    const rows = ['Standard', 'Premium'].map(key => {
+      const {Input, Cache, Output} = current[key + 'Rate'];
+      return current[key + 'Model'] + '　输入 ' + Input / 1000 + '　缓存 ' + Cache / 1000 + '　输出 ' + Output / 1000;
+    });
+    box.textContent = '每百万 Token 单价（元）';
+    for (const line of rows) box.append(document.createElement('br'), line);
+    if (current.Pay) box.append(document.createElement('br'), '支持' + [current.Alipay && '支付宝', current.Wxpay && '微信支付'].filter(Boolean).join('和') + '充值。');
+    else box.append(document.createElement('br'), '在线充值暂时关闭。');
+  } catch {
+    box.textContent = fallback;
+  }
+});

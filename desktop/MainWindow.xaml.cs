@@ -199,7 +199,7 @@ public partial class MainWindow:Window {
   presence=archived?"历史存档":manual!=null?"导入回放":!follow?"回看中":game.Truncated?"日志已截断":game.Closed?"本局已结束":!active?"最近一局":combat?"战斗中":game.Choosing?"选择中":"实时招募";
   Status.Text=game.Truncated?"日志已截断   ·   仅供回放":presence+(combat?"   ·   展示最近一次招募":active?"   ·   自动跟踪":"   ·   回放");
   Dot.Fill=B(active?Mint:"#E2AB5F");
-  Foot.Text=warning.Length>0?warning:$"{when:MM/dd}   {game.Start} 开局      购买匹配 {game.Buys.Count(x=>x.Matched)} / {game.Buys.Count}      "+(membership.Available?"会员 AI 可用":coach.Ready?coach.AI?"自带模型已配置":"离线教练":"本地教练未启动");
+  Foot.Text=warning.Length>0?warning:$"{when:MM/dd}   {game.Start} 开局      购买匹配 {game.Buys.Count(x=>x.Matched)} / {game.Buys.Count}      "+(membership.Available?"平台 AI 可用":coach.Ready?coach.AI?"自带模型已配置":"离线教练":"本地教练未启动");
   Foot.ToolTip=path??"本地存档";GameIndex.Text=$"{which+1} / {games.Count}";
   if(game.Truncated&&warning==""){
    Status.ToolTip="本次 Power.log 已达到游戏的写入上限，缺失的回合无法恢复。请在本局结束后重启炉石，新日志将自动跟踪。";

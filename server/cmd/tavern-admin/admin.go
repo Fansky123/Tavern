@@ -32,11 +32,16 @@ func (s *server) summary(w http.ResponseWriter, r *http.Request, u user) {
 		return
 	}
 	start := s.startOfDay()
-	if s.db.QueryRow("SELECT count(*),COALESCE(sum(status>=400),0) FROM usage WHERE created>=?", start).Scan(&requests, &failed) != nil || s.db.QueryRow("SELECT count(*),COALESCE(sum(amount),0) FROM orders WHERE paid>=?", start).Scan(&paid, &gross) != nil {
+	if s.db.QueryRow("SELECT count(*),COALESCE(sum(status>=400),0) FROM usage WHERE created>=?", start).Scan(&requests, &failed) != nil || s.db.QueryRow("SELECT count(*),COALESCE(sum(amount),0) FROM orders WHERE paid>=? AND tier='topup'", start).Scan(&paid, &gross) != nil {
 		fault(w)
 		return
 	}
-	reply(w, 200, data{"Users": users, "Standard": standard, "Premium": premium, "Blocked": blocked, "Requests": requests, "Failed": failed, "Paid": paid, "Gross": gross, "AI": a.Enabled && a.Key != "", "Pay": s.canCharge(p), "StandardModel": a.StandardModel, "PremiumModel": a.PremiumModel})
+	var balances, spent, tokens int64
+	if s.db.QueryRow("SELECT COALESCE(sum(balance),0) FROM wallets").Scan(&balances) != nil || s.db.QueryRow("SELECT COALESCE(sum(m.fee),0),COALESCE(sum(m.tokens_in+m.tokens_out),0) FROM ledger l JOIN meter m ON m.usage_id=l.usage_id WHERE l.created>=?", start).Scan(&spent, &tokens) != nil {
+		fault(w)
+		return
+	}
+	reply(w, 200, data{"Users": users, "BalanceNano": balances, "SpentNano": spent, "Tokens": tokens, "Standard": standard, "Premium": premium, "Blocked": blocked, "Requests": requests, "Failed": failed, "Paid": paid, "Gross": gross, "AI": a.Enabled && a.Key != "", "Pay": s.canCharge(p), "StandardModel": a.StandardModel, "PremiumModel": a.PremiumModel, "StandardRate": a.StandardRate, "PremiumRate": a.PremiumRate})
 }
 func (s *server) users(w http.ResponseWriter, r *http.Request, _ user) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
@@ -47,6 +52,8 @@ func (s *server) users(w http.ResponseWriter, r *http.Request, _ user) {
 	filter := " WHERE u.admin=0 AND (instr(lower(u.name),lower(?))>0 OR CAST(u.id AS TEXT)=?)"
 	args := []any{q, q}
 	switch r.URL.Query().Get("tier") {
+	case "funded":
+		filter += " AND EXISTS(SELECT 1 FROM wallets w WHERE w.owner=u.id AND w.balance>0)"
 	case "blocked":
 		filter += " AND u.blocked=1"
 	case "premium":
@@ -101,7 +108,8 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request, a user) {
 func (s *server) editUser(w http.ResponseWriter, r *http.Request, actor user) {
 	var x struct {
 		Action, Tier, Password string
-		Days, Revision         int
+		Days, Revision, Amount int
+		RequestID, Note        string
 	}
 	if !read(w, r, &x) {
 		return
@@ -141,16 +149,21 @@ func (s *server) editUser(w http.ResponseWriter, r *http.Request, actor user) {
 	action := ""
 	info := fmt.Sprintf("%s (#%d)", target.Name, target.ID)
 	switch x.Action {
-	case "grant":
-		if x.Days < 1 || x.Days > 3650 || (x.Tier != "standard" && x.Tier != "premium") {
-			reject(w, 400, "请选择会员类型和 1–3650 天的有效期")
+	case "gift":
+		x.Note = strings.TrimSpace(x.Note)
+		if !orderPattern.MatchString(x.RequestID) || x.Amount < 1 || x.Amount > maxRecharge || x.Note == "" || len(x.Note) > 180 {
+			reject(w, 400, "请填写 0.01 至 10000 元的赠送金额和用途")
 			return
 		}
-		action = "开通或续期"
-		info += fmt.Sprintf(" %s %d 天", tierName(x.Tier), x.Days)
-		e = s.grant(tx, target, x.Tier, x.Days)
+		action = "赠送余额"
+		info += " ¥" + money(x.Amount) + " " + x.Note
+		if _, e = s.post(tx, id, "gift", x.RequestID, x.Note, int64(x.Amount)*nanoPerFen, nil); e != nil {
+			reject(w, 409, "无法重复入账，请刷新后检查余额")
+			return
+		}
+		_, e = tx.Exec("UPDATE users SET revision=revision+1 WHERE id=?", id)
 	case "revoke":
-		action = "撤销全部会员时间"
+		action = "撤销旧版会员时间"
 		e = s.grant(tx, target, "free", 0)
 	case "block", "unblock":
 		action = "停用账号"
@@ -194,14 +207,22 @@ func (s *server) orders(w http.ResponseWriter, r *http.Request, u user) {
 	s.rows(w, r, "orders", owner)
 }
 func (s *server) rows(w http.ResponseWriter, r *http.Request, kind string, owner int64) {
-	selection := map[string]string{"usage": "t.id ID,u.name Name,t.model Model,t.tier Tier,t.created Created,t.elapsed Elapsed,t.status Status",
+	selection := map[string]string{"usage": "t.id ID,u.name Name,t.model Model,t.tier Tier,t.created Created,t.elapsed Elapsed,t.status Status,m.tokens_in InputTokens,m.cached CachedTokens,m.tokens_out OutputTokens,m.fee FeeNano,m.rate_in InputRate,m.rate_cache CacheRate,m.rate_out OutputRate",
+		"ledger":   "t.id ID,u.name Name,t.kind Kind,t.delta DeltaNano,t.balance BalanceNano,t.created Created,t.ref Ref,t.note Note,a.model Model,m.tokens_in InputTokens,m.cached CachedTokens,m.tokens_out OutputTokens,m.rate_in InputRate,m.rate_cache CacheRate,m.rate_out OutputRate",
 		"activity": "t.id ID,COALESCE(u.name,'本机管理命令') Name,t.action Action,t.detail Detail,t.created Created",
 		"orders":   "t.id ID,u.name Name,t.tier Tier,t.created Created,t.paid Paid,t.method Method,t.days Days,t.amount Amount,COALESCE(t.reference,'') Reference"}[kind]
 	key := "owner"
 	if kind == "activity" {
 		key = "actor"
 	}
-	query := " FROM " + kind + " t LEFT JOIN users u ON u.id=t." + key + " WHERE 1=1"
+	query := " FROM " + kind + " t LEFT JOIN users u ON u.id=t." + key
+	if kind == "usage" {
+		query += " LEFT JOIN meter m ON m.usage_id=t.id"
+	}
+	if kind == "ledger" {
+		query += " LEFT JOIN meter m ON m.usage_id=t.usage_id LEFT JOIN usage a ON a.id=t.usage_id"
+	}
+	query += " WHERE 1=1"
 	args := []any{}
 	if owner != 0 {
 		query += " AND t.owner=?"
@@ -215,6 +236,10 @@ func (s *server) rows(w http.ResponseWriter, r *http.Request, kind string, owner
 		}
 		query += " AND (instr(lower(u.name),lower(?))>0 OR CAST(t.id AS TEXT)=?"
 		args = append(args, q, q)
+		if kind == "ledger" {
+			query += " OR t.ref=?"
+			args = append(args, q)
+		}
 		if kind == "orders" {
 			query += " OR t.reference=?"
 			args = append(args, q)

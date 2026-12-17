@@ -21,7 +21,7 @@ public partial class MainWindow {
    var toggle=Add("打开悬浮窗",()=>Float(this,new()));
    var click=Add("鼠标穿透",()=>SetThrough(!passthrough));
    trayMenu.Items.Add(new Forms.ToolStripSeparator());
-   Add("会员 AI",()=>{ShowMain();Navigate(5);if(membership.SignedIn)_=RefreshProfile(true);});
+   Add("我的钱包",()=>{ShowMain();Navigate(5);if(membership.SignedIn)_=RefreshProfile(true);});
    Add("日志与偏好设置",()=>{ShowMain();Navigate(4);});
    trayMenu.Items.Add(new Forms.ToolStripSeparator());
    Add("退出酒馆手记",Close);
