@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /payment/
+Sitemap: https://tavern.fanapi.cc/sitemap.xml

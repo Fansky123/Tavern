@@ -1,0 +1,86 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+// Optional Windows acceptance test. Each run creates a clean database and
+// replaces the entire upstream transport so no real AI requests are possible.
+func TestDesktopEndToEnd(t *testing.T) {
+	exe, proofs := os.Getenv("TAVERN_DESKTOP_EXE"), os.Getenv("TAVERN_DESKTOP_PROOFS")
+	if exe == "" || proofs == "" {
+		t.Skip("requires built WPF client, coach.exe and local Power.log")
+	}
+	for _, tier := range []string{"standard", "premium"} {
+		t.Run(tier, func(t *testing.T) {
+			f := fixture(t)
+			f.edit("grant", tier, 30)
+			if e := f.importAI(token(24)); e != nil {
+				t.Fatal(e)
+			}
+			model := sol
+			if tier == "premium" {
+				model = astra
+			}
+			response := "本地联调通过。已收到当前局面，测试模型为 " + model + "。"
+			var count atomic.Int32
+			f.client.Transport = mockAPI(func(r *http.Request) (*http.Response, error) {
+				var v struct{ Model, Input string }
+				if e := json.NewDecoder(r.Body).Decode(&v); e != nil {
+					return nil, e
+				}
+				if v.Model != model || !strings.Contains(v.Input, "这一步应该怎么买？") || strings.Contains(v.Input, "牌桌测试员") || !strings.Contains(v.Input, "Board") {
+					t.Error("unexpected model or player input")
+				}
+				count.Add(1)
+				b, _ := json.Marshal(data{"output_text": response})
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(b)))}, nil
+			})
+			f.origin = "http://127.0.0.1:17818"
+			l, e := net.Listen("tcp", "127.0.0.1:17818")
+			if e != nil {
+				t.Fatal(e)
+			}
+			srv := &http.Server{Handler: f.server.routes(), ReadHeaderTimeout: 5 * time.Second}
+			go srv.Serve(l)
+			defer srv.Close()
+			dir := filepath.Join(proofs, tier)
+			if e = os.MkdirAll(dir, 0700); e != nil {
+				t.Fatal(e)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 75*time.Second)
+			defer cancel()
+			command := exec.CommandContext(ctx, exe, "--preview", dir)
+			command.Env = append(os.Environ(), "TAVERN_PLATFORM="+f.origin, "TAVERN_QA_PLAYER=牌桌测试员", "TAVERN_QA_PASSWORD=Test-Account-2026", "TAVERN_QA_TIER="+tier, "TAVERN_QA_REPLY="+response)
+			if e = command.Run(); e != nil {
+				t.Fatalf("WPF %v, inspect smoke.txt", e)
+			}
+			if count.Load() != 1 {
+				t.Fatalf("calls = %d", count.Load())
+			}
+			for _, file := range []string{"smoke.txt", "stream.txt"} {
+				if file == "stream.txt" && os.Getenv("TAVERN_QA_LOG") == "" {
+					continue
+				}
+				if b, e := os.ReadFile(filepath.Join(dir, file)); e != nil || string(b) != "OK" {
+					t.Fatalf("check failed: %s", file)
+				}
+			}
+			var accepted int
+			if e = f.db.QueryRow("SELECT count(*) FROM usage WHERE tier=? AND model=? AND status=200", tier, model).Scan(&accepted); e != nil || accepted != 1 {
+				t.Fatalf("usage mismatch: %d %v", accepted, e)
+			}
+		})
+	}
+}

@@ -1,0 +1,45 @@
+[Unit]
+Description=Tavern membership, AI coach and administration
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=tavern
+Group=tavern
+WorkingDirectory=/opt/tavern/current
+StateDirectory=tavern
+StateDirectoryMode=0700
+LoadCredentialEncrypted=tavern-vault:/etc/tavern/vault.cred
+ExecStart=/opt/tavern/current/tavern-admin -listen 127.0.0.1:17790 -origin https://tavern.fanapi.cc -data /var/lib/tavern -vault-file %d/tavern-vault
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=65
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectClock=true
+ProtectKernelLogs=true
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryDenyWriteExecute=true
+LimitCORE=0
+TasksMax=128
+MemoryMax=512M
+Environment=GOMEMLIMIT=320MiB
+Environment=GOMAXPROCS=2
+
+[Install]
+WantedBy=multi-user.target

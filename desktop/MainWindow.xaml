@@ -1,0 +1,203 @@
+<Window x:Class="Tavern.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="酒馆手记 · 酒馆战棋" Icon="Style/mug.ico" Width="1320" Height="854" MinWidth="920" MinHeight="590" WindowStartupLocation="CenterScreen"
+ WindowStyle="None" ResizeMode="CanResize" Background="#20171B" Foreground="#FFF1DB" FontSize="14" FontFamily="Microsoft YaHei UI" UseLayoutRounding="True" PreviewKeyDown="Keys">
+ <WindowChrome.WindowChrome>
+  <WindowChrome GlassFrameThickness="0" CaptionHeight="0" ResizeBorderThickness="6" CornerRadius="0" UseAeroCaptionButtons="False"/>
+ </WindowChrome.WindowChrome>
+ <Window.Resources>
+  <LinearGradientBrush x:Key="Gold" StartPoint="0,0" EndPoint="0,1">
+   <GradientStop Color="#FFF1AE"/><GradientStop Color="#EAB057" Offset=".5"/><GradientStop Color="#B56826" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="Wood" StartPoint="0,0" EndPoint="0,1">
+   <GradientStop Color="#563327"/><GradientStop Color="#351F1E" Offset=".55"/><GradientStop Color="#26161B" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="Aqua" StartPoint="0,0" EndPoint="0,1">
+   <GradientStop Color="#298781"/><GradientStop Color="#11545B" Offset=".85"/><GradientStop Color="#143C48" Offset="1"/>
+  </LinearGradientBrush>
+  <Style TargetType="Button">
+   <Setter Property="Foreground" Value="#FFE4B4"/><Setter Property="Background" Value="{StaticResource Wood}"/>
+   <Setter Property="BorderBrush" Value="#AC7945"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="14,7"/>
+   <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Border x:Name="plate" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" CornerRadius="5">
+      <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="plate" Property="BorderBrush" Value="#FFF2B0"/><Setter TargetName="plate" Property="Background" Value="#C1804931"/><Setter Property="Foreground" Value="#FFFAD2"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="plate" Property="BorderBrush" Value="#7AFFFF"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="plate" Property="Opacity" Value=".73"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="plate" Property="Opacity" Value=".44"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Bare" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Padding" Value="7,5"/>
+  </Style>
+  <Style x:Key="Nav" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Foreground" Value="#DBC3AA"/>
+   <Setter Property="FontSize" Value="16"/><Setter Property="Padding" Value="19,0"/><Setter Property="BorderThickness" Value="0,0,0,3"/>
+  </Style>
+  <Style TargetType="TextBox">
+   <Setter Property="Background" Value="#271A1F"/><Setter Property="Foreground" Value="#FFF2D6"/><Setter Property="CaretBrush" Value="#FFE2A2"/>
+   <Setter Property="SelectionBrush" Value="#39ABA7"/><Setter Property="Padding" Value="11,7"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="BorderBrush" Value="#9C6A43"/><Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style TargetType="ScrollBar">
+   <Setter Property="Background" Value="Transparent"/><Setter Property="Width" Value="10"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
+    <Track x:Name="PART_Track" IsDirectionReversed="True">
+     <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0"/></Track.DecreaseRepeatButton>
+     <Track.Thumb><Thumb MinHeight="20"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Margin="3,0,1,0" Background="#A8835433" CornerRadius="3"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+     <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0"/></Track.IncreaseRepeatButton>
+    </Track>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Vellum" TargetType="Border">
+   <Setter Property="Background"><Setter.Value><ImageBrush ImageSource="Style/vellum.jpg" Stretch="Fill"/></Setter.Value></Setter>
+   <Setter Property="BorderBrush" Value="#D89A55"/><Setter Property="BorderThickness" Value="2"/><Setter Property="CornerRadius" Value="8"/>
+  </Style>
+ </Window.Resources>
+ <Border BorderThickness="1" BorderBrush="#866248" SizeChanged="Rescale" x:Name="FrameRoot">
+  <Grid x:Name="Shell">
+   <Grid.LayoutTransform><ScaleTransform x:Name="Zoom"/></Grid.LayoutTransform>
+   <Grid.RowDefinitions><RowDefinition Height="65"/><RowDefinition Height="*"/><RowDefinition Height="32"/></Grid.RowDefinitions>
+   <Image Grid.RowSpan="3" Source="Style/hearth.jpg" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"/>
+   <Rectangle Grid.RowSpan="3">
+    <Rectangle.Fill>
+     <LinearGradientBrush StartPoint=".5,0" EndPoint=".5,1">
+      <GradientStop Color="#59241A23"/><GradientStop Color="#341D1219" Offset=".25"/><GradientStop Color="#7E180F16" Offset=".76"/><GradientStop Color="#A80E0A10" Offset="1"/>
+     </LinearGradientBrush>
+    </Rectangle.Fill>
+   </Rectangle>
+   <Border Grid.Row="0" MouseLeftButtonDown="DragTitle" BorderBrush="#A66D3E" BorderThickness="0,0,0,2">
+    <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#FE372428"/><GradientStop Color="#F21C131B" Offset="1"/></LinearGradientBrush></Border.Background>
+    <DockPanel LastChildFill="True" Margin="21,0,10,0">
+     <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" Width="219" IsHitTestVisible="False">
+      <Image Source="Style/mug.png" Width="49" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <TextBlock Text="酒馆手记" Foreground="#FFDB8A" FontFamily="KaiTi" FontSize="29" FontWeight="Bold" VerticalAlignment="Center"/>
+     </StackPanel>
+     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+      <Button x:Name="MemberButton" Click="Members" Style="{StaticResource Bare}" Margin="0,0,10,0" ToolTip="会员中心">
+       <StackPanel Orientation="Horizontal"><Image Source="Style/tier.png" Width="24" Margin="0,0,5,0" RenderOptions.BitmapScalingMode="HighQuality"/><TextBlock x:Name="MemberLabel" Text="登录 / 会员" FontSize="13" VerticalAlignment="Center"/></StackPanel>
+      </Button>
+      <Button x:Name="FloatButton" Click="Float" Padding="13,7" BorderBrush="#B6B887" Background="{StaticResource Aqua}" ToolTip="切换悬浮窗   Ctrl + Alt + T">
+       <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8A7;" FontSize="16" Foreground="#B5FFEC" VerticalAlignment="Center" Margin="0,0,8,0"/><TextBlock x:Name="FloatLabel" Text="打开悬浮窗" Foreground="#E7FFF4" FontWeight="SemiBold"/></StackPanel>
+      </Button>
+      <Button x:Name="NavSettings" Click="Settings" Style="{StaticResource Bare}" FontFamily="Segoe MDL2 Assets" Content="&#xE713;" FontSize="18" Width="43" Height="36" Margin="9,0,5,0" ToolTip="设置"/>
+      <Border Width="1" Height="18" Background="#684A39" Margin="1,0,9,0"/>
+      <Button Click="MinWin" Style="{StaticResource Bare}" Content="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="12" Width="32" Height="33" ToolTip="最小化"/>
+      <Button Click="MaxWin" Style="{StaticResource Bare}" Name="MaxButton" Content="&#xE922;" FontFamily="Segoe MDL2 Assets" FontSize="12" Width="32" Height="33" ToolTip="切换最大化"/>
+      <Button Click="Exit" Style="{StaticResource Bare}" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="13" Width="32" Height="33" ToolTip="退出"/>
+     </StackPanel>
+     <StackPanel x:Name="Tabs" Orientation="Horizontal" HorizontalAlignment="Left"/>
+    </DockPanel>
+   </Border>
+   <Grid Grid.Row="1" Margin="23,15,23,12" Name="Table">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="354"/></Grid.ColumnDefinitions>
+    <Grid x:Name="PlaySurface">
+     <Grid.RowDefinitions><RowDefinition Height="87"/><RowDefinition Height="*"/><RowDefinition Height="100"/></Grid.RowDefinitions>
+     <Grid x:Name="HeroBand">
+      <Border CornerRadius="9" BorderBrush="#835738" BorderThickness="1">
+       <Border.Background><LinearGradientBrush StartPoint="0,.5" EndPoint="1,.5"><GradientStop Color="#ED23151C"/><GradientStop Color="#B720151C" Offset=".38"/><GradientStop Color="#DF1F1720" Offset=".90"/></LinearGradientBrush></Border.Background>
+      </Border>
+      <DockPanel Margin="14,3,15,3">
+       <ContentControl x:Name="HeroImage" DockPanel.Dock="Left" VerticalAlignment="Center"/>
+       <StackPanel VerticalAlignment="Center" Margin="12,0,10,0" DockPanel.Dock="Left" Width="185">
+        <TextBlock x:Name="HeroName" Text="酒馆战棋" FontSize="21" FontWeight="Bold" Foreground="#FFE09F" TextTrimming="CharacterEllipsis"/>
+        <StackPanel x:Name="Vitals" Orientation="Horizontal" Margin="0,6,0,0"/>
+       </StackPanel>
+       <Button x:Name="MatchNext" DockPanel.Dock="Right" Style="{StaticResource Bare}" Click="NextRival" VerticalAlignment="Center" Padding="6,4" HorizontalContentAlignment="Left" ToolTip="查看这个对手的公开记录"/>
+       <StackPanel Name="Economy" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </DockPanel>
+     </Grid>
+     <Border Grid.Row="1" Margin="0,12,0,12" BorderBrush="#966239" BorderThickness="1" CornerRadius="9">
+      <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+       <GradientStop Color="#A6201117"/><GradientStop Color="#51241112" Offset=".36"/><GradientStop Color="#4B2E1718" Offset=".72"/><GradientStop Color="#8E1C0F17" Offset="1"/>
+      </LinearGradientBrush></Border.Background>
+      <Grid Margin="13,1">
+       <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/><RowDefinition Height=".79*"/></Grid.RowDefinitions>
+       <Grid x:Name="RowShop"/><Grid Grid.Row="1" Name="RowBoard"/><Grid Grid.Row="2" Name="RowHand"/>
+      </Grid>
+     </Border>
+     <Border Grid.Row="2" Background="#E825181C" BorderBrush="#855939" BorderThickness="1" CornerRadius="8" Padding="15,8">
+      <Grid>
+       <Grid.RowDefinitions><RowDefinition Height="39"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+       <DockPanel>
+        <TextBlock x:Name="RoundName" FontSize="16" FontWeight="Bold" Foreground="#FFCE78" DockPanel.Dock="Left" Margin="0,0,15,0" VerticalAlignment="Center" Text="回合"/>
+        <Button x:Name="ReturnLive" Click="Latest" DockPanel.Dock="Right" Padding="11,5" Content="跟踪最新" VerticalAlignment="Center"/>
+        <StackPanel Orientation="Horizontal" Name="Rounds" VerticalAlignment="Center"/>
+       </DockPanel>
+       <DockPanel Grid.Row="1" Margin="-4,4,0,0" VerticalAlignment="Center">
+        <Button Click="Previous" x:Name="Back" Style="{StaticResource Bare}" Content="&#xE892;" FontFamily="Segoe MDL2 Assets" ToolTip="上一步   ←" FontSize="16"/>
+        <Button Click="TogglePlay" x:Name="Play" Padding="0" FontSize="14" Width="33" Height="30" FontFamily="Segoe MDL2 Assets" Content="&#xE768;" ToolTip="播放或暂停   空格"/>
+        <Button Click="Forward" x:Name="Next" Style="{StaticResource Bare}" Content="&#xE893;" FontFamily="Segoe MDL2 Assets" FontSize="16" ToolTip="下一步   →"/>
+        <Button x:Name="Speed" Click="ChangeSpeed" Style="{StaticResource Bare}" ToolTip="回放速度" FontSize="13" Padding="5,3" Content="1×"/>
+        <TextBlock x:Name="Clock" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="#CAB197" Margin="12,0,0,0" FontFamily="Cambria" FontSize="15"/>
+        <TextBlock x:Name="Step" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="#F5DBB3" Margin="8,0,0,0" FontSize="13"/>
+        <Slider x:Name="Seek" Minimum="0" Maximum="0" IsSnapToTickEnabled="True" TickFrequency="1" IsMoveToPointEnabled="True" ValueChanged="SeekFrame" Margin="12,0,6,0" VerticalAlignment="Center">
+         <Slider.Template><ControlTemplate TargetType="Slider">
+          <Grid Height="22">
+           <Border Background="#563932" BorderBrush="#805237" BorderThickness="1" Height="6" CornerRadius="3"/>
+           <Track x:Name="PART_Track">
+            <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge" Height="6"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="#D49E4F" CornerRadius="3"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
+            <Track.Thumb><Thumb Width="19" Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb"><Grid><Rectangle Width="13" Height="13" RadiusX="2" RadiusY="2" Fill="#58DACE" Stroke="#FFDD93" StrokeThickness="2" RenderTransformOrigin=".5,.5"><Rectangle.RenderTransform><RotateTransform Angle="45"/></Rectangle.RenderTransform></Rectangle></Grid></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+            <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge" Opacity="0"/></Track.IncreaseRepeatButton>
+           </Track>
+          </Grid>
+         </ControlTemplate></Slider.Template>
+        </Slider>
+       </DockPanel>
+      </Grid>
+     </Border>
+    </Grid>
+    <Border Grid.Column="2" Background="#331B1C" CornerRadius="11" BorderBrush="#AB7942" BorderThickness="2" Padding="4">
+     <Border Style="{StaticResource Vellum}">
+      <DockPanel>
+       <Border DockPanel.Dock="Top" BorderBrush="#744326" BorderThickness="0,0,0,2" CornerRadius="5,5,0,0" Background="{StaticResource Wood}" Height="54">
+        <DockPanel Margin="15,0">
+         <Image Source="Style/compass.png" Width="35" Margin="0,0,8,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+         <TextBlock x:Name="ModelState" DockPanel.Dock="Right" Text="连接中" FontSize="12" VerticalAlignment="Center" Foreground="#93E3D2"/>
+         <TextBlock Text="酒馆教练" Foreground="#FFE09D" FontFamily="KaiTi" FontSize="23" VerticalAlignment="Center" FontWeight="Bold"/>
+        </DockPanel>
+       </Border>
+       <UniformGrid DockPanel.Dock="Top" Rows="1" x:Name="CoachTabs" Background="#26000000"/>
+       <ScrollViewer Name="SideScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="17,14,15,14">
+        <StackPanel Name="Side"/>
+       </ScrollViewer>
+      </DockPanel>
+     </Border>
+    </Border>
+    <Border Grid.ColumnSpan="3" x:Name="EmptySurface" Visibility="Collapsed" Background="#E021151A" BorderBrush="#9D7045" BorderThickness="1" CornerRadius="10" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="42,34">
+     <StackPanel HorizontalAlignment="Center" Width="555">
+      <Image Source="Style/mug.png" Width="76" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <TextBlock x:Name="WelcomeTitle" FontSize="28" FontFamily="KaiTi" FontWeight="Bold" Foreground="#FFD994" HorizontalAlignment="Center" Margin="0,14"/>
+      <TextBlock x:Name="WelcomeText" Foreground="#EDD9C0" LineHeight="24" TextAlignment="Center" TextWrapping="Wrap"/>
+      <WrapPanel Name="ChoiceStrip" HorizontalAlignment="Center"/>
+      <WrapPanel HorizontalAlignment="Center" Margin="0,22,0,0">
+       <Button Content="选择日志" Click="Open" Background="{StaticResource Aqua}"/><Button Content="历史对局" Click="History" Margin="10,0"/><Button Content="设置目录" Click="Settings"/><Button Content="跟踪最新" Click="Latest" Margin="10,0,0,0"/>
+      </WrapPanel>
+     </StackPanel>
+    </Border>
+   </Grid>
+   <Border Grid.Row="1" x:Name="OtherPage" Visibility="Collapsed" BorderBrush="#A07145" BorderThickness="1" Background="#E41E141A" CornerRadius="9" Margin="23,15,23,12" Padding="23,17">
+    <DockPanel x:Name="Stage"/>
+   </Border>
+   <Border Grid.Row="2" BorderBrush="#5D3B2E" BorderThickness="0,1,0,0" Background="#F1171117">
+    <DockPanel Margin="22,0">
+     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+      <Button x:Name="Older" Click="OlderGame" Style="{StaticResource Bare}" Content="‹  上局" FontSize="12" Padding="6,1"/>
+      <TextBlock x:Name="GameIndex" Foreground="#CBB297" VerticalAlignment="Center" Margin="4,0" FontSize="12"/>
+      <Button x:Name="Newer" Click="NewerGame" Style="{StaticResource Bare}" Content="下局  ›" FontSize="12" Padding="6,1"/>
+      <Button Click="Open" Style="{StaticResource Bare}" FontSize="12" Padding="9,1" Content="打开日志" Margin="11,0,0,0"/>
+     </StackPanel>
+     <Ellipse x:Name="Dot" Height="7" Width="7" Fill="#D29F5C" Margin="0,0,8,0"/>
+     <TextBlock x:Name="Status" FontSize="12" Foreground="#EDD0A6" VerticalAlignment="Center" Text="正在查找炉石日志…"/>
+     <TextBlock x:Name="Foot" VerticalAlignment="Center" FontSize="12" Foreground="#C7AC90" TextTrimming="CharacterEllipsis" Margin="20,0,8,0"/>
+    </DockPanel>
+   </Border>
+  </Grid>
+ </Border>
+</Window>

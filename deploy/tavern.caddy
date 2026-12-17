@@ -1,0 +1,31 @@
+tavern.fanapi.cc {
+	encode gzip
+	header {
+		-Server
+		Strict-Transport-Security "max-age=15552000"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+
+	@landing path / /index.html /assets/* /site.css /site.js /robots.txt /sitemap.xml
+	handle @landing {
+		root * /srv/tavern/www
+		header {
+			Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+			Referrer-Policy "no-referrer"
+			X-Content-Type-Options "nosniff"
+			X-Frame-Options "DENY"
+			Cache-Control "no-cache"
+		}
+		file_server
+	}
+	handle {
+		reverse_proxy 127.0.0.1:17790 {
+			header_up X-Real-IP {http.request.remote.host}
+			header_up Host tavern.fanapi.cc
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 60s
+			}
+		}
+	}
+}

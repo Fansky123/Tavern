@@ -1,0 +1,102 @@
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace Tavern;
+
+record Member(long ID,string Name,string Tier,long Until,long Standard,long Premium);
+record Profile(Member User,string Model,bool AI,int Limit,int Used,bool Pay,bool Alipay,bool Wxpay,int Days,
+               int StandardPrice,int PremiumPrice,string StandardModel,string PremiumModel);
+record ClientOrder(string ID,string Tier,int Days,int Amount,string Method,long Created,long Paid);
+record Orders(ClientOrder[] Items,int Total);
+record Checkout(string ID,string URL,int Amount,int Days);
+record LoginResponse(string Token);
+record BackendAnswer(string Model,string Tier,string Answer,int Elapsed);
+record Problem(string Error);
+sealed class AccountError(string message):Exception(message);
+
+sealed class Membership:IDisposable {
+ readonly HttpClient http;
+ readonly Preferences settings;
+ readonly bool persist;
+ string token="";
+ int generation;
+ public Profile? Current {get;private set;}
+ public bool SignedIn=>token!="";
+ public bool Available=>Current is {AI:true}&&Current.User.Until>DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+ public string Endpoint=>settings.Platform;
+ public Membership(Preferences config,bool persist){
+  settings=config;this.persist=persist;
+  http=new HttpClient(new HttpClientHandler{UseCookies=false,AllowAutoRedirect=false,UseProxy=false}){Timeout=TimeSpan.FromSeconds(54)};
+  if(!Allowed(settings.Platform)){settings.Platform=Preferences.ProductionPlatform;settings.Session="";}
+  if(persist&&settings.Session!=""){
+   try{token=Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(settings.Session),Encoding.UTF8.GetBytes(Endpoint),DataProtectionScope.CurrentUser));}
+   catch{token="";settings.Session="";}
+  }
+ }
+ public static bool Allowed(string url){
+  if(!Uri.TryCreate(url,UriKind.Absolute,out var u)||u.UserInfo!=""||u.Query!=""||u.Fragment!=""||u.AbsolutePath!="/"||u.Host=="")return false;
+  return u.Scheme=="https"||(u.Scheme=="http"&&u.IsLoopback);
+ }
+ public void ChangeHost(string url){
+  if(SignedIn||!Allowed(url))throw new AccountError("请退出账号后，填写本机地址或 HTTPS 域名。");
+  generation++;settings.Platform=url.TrimEnd('/');settings.ExplicitPlatform=true;settings.Session="";
+  if(persist)settings.Save();
+ }
+ public void Forget(){
+  generation++;token="";settings.Session="";Current=null;
+  if(persist)settings.Save();
+ }
+ async Task<T> Call<T>(string route,object? body=null,CancellationToken ct=default){
+  int state=generation;
+  using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
+  if(route!="coach")timeout.CancelAfter(TimeSpan.FromSeconds(10));
+  try{
+   using var req=new HttpRequestMessage(body==null?HttpMethod.Get:HttpMethod.Post,Endpoint+"/api/"+route);
+   if(token!="")req.Headers.Authorization=new("Bearer",token);
+   if(body!=null)req.Content=JsonContent.Create(body);
+   using var resp=await http.SendAsync(req,timeout.Token);
+   if(state!=generation)throw new AccountError("账号已切换，请重试。");
+   if(!resp.IsSuccessStatusCode){
+    if(resp.StatusCode==HttpStatusCode.Unauthorized&&token!="")Forget();
+    var problem=await resp.Content.ReadFromJsonAsync<Problem>(cancellationToken:timeout.Token);
+    throw new AccountError(problem?.Error??"服务请求失败。");
+   }
+   var data=await resp.Content.ReadFromJsonAsync<T>(cancellationToken:timeout.Token);
+   if(state!=generation||data==null)throw new AccountError("账号状态已更改，请重试。");
+   return data;
+  }catch(OperationCanceledException)when(!ct.IsCancellationRequested){throw new AccountError("平台响应超时，请稍后重试。");}
+  catch(HttpRequestException){throw new AccountError("无法连接会员服务，请检查后台是否启动。");}
+  catch(JsonException){throw new AccountError("会员服务响应异常，请核对服务地址。");}
+ }
+ public async Task Login(string name,string password,bool creating,bool remember){
+  var result=await Call<LoginResponse>(creating?"register":"login",new{Name=name.Trim(),Password=password});
+  if(result.Token.Length!=64||!result.Token.All(char.IsAsciiHexDigit))throw new AccountError("登录凭证无效。");
+  token=result.Token;generation++;
+  if(persist){
+   settings.Session=remember?Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(token),Encoding.UTF8.GetBytes(Endpoint),DataProtectionScope.CurrentUser)):"";
+   settings.Save();
+  }
+  await Refresh();
+ }
+ public async Task Logout(){
+  try{if(SignedIn)await Call<JsonElement>("logout",new{});}
+  finally{Forget();}
+ }
+ public async Task Refresh(){if(SignedIn)Current=await Call<Profile>("me");}
+ public async Task ChangePassword(string old,string next){
+  await Call<JsonElement>("password",new{Old=old,New=next});Forget();
+ }
+ public Task<Orders> History(int page)=>Call<Orders>("orders?page="+page);
+ public Task<Checkout> Buy(string tier,string method,int price,int days,string requestId)=>Call<Checkout>("orders",new{Tier=tier,Method=method,RequestID=requestId,ExpectedAmount=price,ExpectedDays=days});
+ public async Task<string> Ask(object request,CancellationToken ct){
+  var result=await Call<BackendAnswer>("coach",request,ct);
+  if(Current!=null)Current=Current with{Used=Current.Used+1,Model=result.Model};
+  return result.Answer;
+ }
+ public void Dispose(){generation++;http.Dispose();}
+}

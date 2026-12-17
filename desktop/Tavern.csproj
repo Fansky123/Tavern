@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <NuGetAudit>false</NuGetAudit>
+    <AssemblyName>Tavern</AssemblyName>
+    <ApplicationIcon>Style/mug.ico</ApplicationIcon>
+    <Version>0.3.1</Version>
+    <Product>酒馆手记</Product>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="cards.json" />
+    <Resource Include="Style/*.jpg;Style/*.png;Style/mug.ico" />
+    <EmbeddedResource Include="Art/*.jpg" />
+  </ItemGroup>
+</Project>
