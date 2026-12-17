@@ -14,7 +14,7 @@
     <NuGetAudit>false</NuGetAudit>
     <AssemblyName>Tavern</AssemblyName>
     <ApplicationIcon>Style/mug.ico</ApplicationIcon>
-    <Version>0.3.1</Version>
+    <Version>0.3.2</Version>
     <Product>酒馆手记</Product>
   </PropertyGroup>
   <ItemGroup>

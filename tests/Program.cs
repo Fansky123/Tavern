@@ -43,6 +43,28 @@ if(test.Pump()?.Count!=0||test.Offset!=0)throw new Exception("Rotation reset");
 cleanup.Write(bytes);cleanup.Flush();
 if(test.Pump()?[0].Frames.Count!=sample.Frames.Count)throw new Exception("Restart failed");
 Console.WriteLine("Rotation and restart OK");
+// File size alone is not a cutoff. The game's marker can arrive in a later read.
+cleanup.SetLength(0);cleanup.Position=0;cleanup.Flush();test.Pump();
+var pad=System.Text.Encoding.UTF8.GetBytes(new string(' ',1023)+"\n");
+for(int i=0;i<10001;i++)cleanup.Write(pad);
+cleanup.Flush();
+if(test.Pump()?.Count!=0||test.Data.Truncated)throw new Exception("False size limit");
+var boundary=System.Text.Encoding.UTF8.GetBytes("Truncating log, which has reached the size limit of 10000KB\r\n");
+int marker=bytes.AsSpan().IndexOf("Truncating log"u8);
+cleanup.Write(bytes.AsSpan(0,marker<0?bytes.Length:marker));cleanup.WriteByte(10);cleanup.Flush();
+var longGames=test.Pump();
+if(longGames==null||longGames.Count==0||longGames[0].Frames.Count!=sample.Frames.Count||test.Data.Truncated)
+ throw new Exception("Failed to read beyond 10000 KB");
+cleanup.Write(boundary[..8]);cleanup.Flush();test.Pump();
+if(test.Data.Truncated)throw new Exception("Incomplete marker");
+cleanup.Write(boundary[8..]);cleanup.Flush();
+if(test.Pump()?.LastOrDefault()?.Truncated!=true||!test.Data.Truncated||longGames[^1].Truncated)
+ throw new Exception("Truncation or saved snapshot mismatch");
+cleanup.SetLength(0);cleanup.Position=0;cleanup.Flush();
+if(test.Pump()?.Count!=0||test.Data.Truncated)throw new Exception("Limit survived file reset");
+cleanup.Write(boundary);cleanup.Flush();
+if(test.Pump()?.Count!=0||!test.Data.Truncated)throw new Exception("Cutoff before first playable frame");
+Console.WriteLine("Long log, split limit marker, snapshot isolation and reset OK");
 var date=new DateTime(2026,12,16,18,01,49);
 Archive.Put(date,sample);Archive.Put(date,sample);
 var stored=Archive.Read().Single();
@@ -53,14 +75,36 @@ if(report.Contains("AccountId")||report.Contains("PlayerID")||report.Contains("G
 File.WriteAllText(Path.Combine(folder,"report.md"),report);
 Console.WriteLine("Archive roundtrip and report OK");
 string config=Path.Combine(folder,"client.config");
-foreach(string? given in new string?[]{null,"[Other]\r\nPath=D:\\Foo\r\n","[Log]\nOld=1\nFileSizeLimit.Int=10000\n[General]\nFlag=true"}){
+foreach(string? given in new string?[]{null,"[Other]\r\nPath=D:\\Foo\r\n","[Log]\nOld=1\nFileSizeLimit.Int=10000\n[General]\nFlag=true",
+ "\uFEFF[Log]\r\nFileSizeLimit.Int=-1\r\n[Extra]\r\nKeep=1\r\n","[Log]\nFileSizeLimit.Int=1048576\n"}){
  if(given!=null)File.WriteAllText(config,given);
  LogSettings.Toggle(folder,false);
- if(LogSettings.State(folder)!=(true,true))throw new Exception("Cannot enable");
+ if(LogSettings.State(folder)!=new LogSettings.Limit(524288,true)||
+    !File.ReadAllText(config).Contains("FileSizeLimit.Int=524288"))throw new Exception("Cannot enable 512 MB");
+ LogSettings.Toggle(folder,false);
  LogSettings.Toggle(folder,true);
- if(given==null?File.Exists(config):File.ReadAllText(config)!=given)throw new Exception("Rollback mismatch");
+ if(given==null?File.Exists(config):!File.ReadAllBytes(config).SequenceEqual(System.Text.Encoding.UTF8.GetBytes(given)))throw new Exception("Rollback mismatch");
 }
+var cap=new LogSettings.Limit(524288,true);
+const long MB=1024L*1024;
+if(cap.Warning(384*MB-1,false)!=""||!cap.Warning(384*MB,false).Contains("128 MB")||
+   !cap.Warning(512*MB,true).Contains("下一局前")||!cap.Warning(513*MB,false).Contains("不足")||
+   new LogSettings.Limit(-1,false).Warning(513*MB,false)!=""||!new LogSettings.Limit(null,false).Small)
+ throw new Exception("Capacity warning thresholds");
+static string Sum(byte[] data)=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data));
+foreach(bool existed in new[]{false,true}){
+ var old=existed?"[Other]\nKeep=1\n"u8.ToArray():Array.Empty<byte>();
+ var unlimited=old.Concat("[Log]\nFileSizeLimit.Int=-1\n"u8.ToArray()).ToArray();
+ File.WriteAllBytes(config,unlimited);File.WriteAllBytes(config+".tavern.bak",old);
+ File.WriteAllText(config+".tavern.sha256",Sum(unlimited)+"|"+Sum(old)+"|"+(existed?"old":"new"));
+ LogSettings.Toggle(folder,false);
+ if(LogSettings.State(folder)!=cap||!File.ReadAllBytes(config+".tavern.bak").SequenceEqual(old))throw new Exception("Before migration backup lost");
+ LogSettings.Toggle(folder,true);
+ if(existed?!File.ReadAllBytes(config).SequenceEqual(old):File.Exists(config))throw new Exception("Migration restore failed");
+}
+Console.WriteLine("512 MB, 128 MB remaining warning and unlimited-to-bounded migration OK");
 LogSettings.Toggle(folder,false);File.AppendAllText(config,"\nThirdParty=True");
+try{LogSettings.Toggle(folder,false);throw new Exception("Should preserve changes on upgrade");}catch(IOException){}
 try{LogSettings.Toggle(folder,true);throw new Exception("Should preserve other changes");}catch(IOException){}
 Console.WriteLine("Optional log config with verified backup and conflict preservation OK");
 int frames=0,buys=0,contacts=0;

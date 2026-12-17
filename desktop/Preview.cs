@@ -11,13 +11,19 @@ public partial class MainWindow {
     for(int i=0;i<260&&!predicate();i++)await Task.Delay(80);
     if(!predicate())throw new InvalidOperationException(error+" "+planError+" "+WelcomeText.Text);
    }
-   await Wait(()=>frame!=null&&coach.Ready&&plan!=null,"Waiting for coach");
+   await Wait(()=>!busy&&coach.Ready&&(frame!=null&&plan!=null||LimitReached&&games.Count>0),"Waiting for coach");
    poller.Stop();
    async Task Shot(Window window,string name){
     await Task.Delay(120);window.UpdateLayout();
     var image=new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),(int)Math.Ceiling(window.ActualHeight),96,96,PixelFormats.Pbgra32);
     image.Render(window);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(image));
     using var file=File.Create(Path.Combine(folder,name+".png"));encoder.Save(file);
+   }
+   if(LimitReached){
+    await Shot(this,"paused");
+    Float(this,new());await Shot(overlay!,"paused-overlay");overlay!.Close();
+    follow=false;Choose(games.Count-1);
+    await Wait(()=>frame!=null&&plan!=null,"Review after log limit");
    }
    await Shot(this,"main");
    Navigate(5);await Shot(this,"members");
@@ -61,7 +67,8 @@ public partial class MainWindow {
     string temp=Path.Combine(folder,"logtest-"+Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(temp);
     var input=File.ReadAllLines(fixture);
-    var stream=Path.Combine(temp,"Power.log");
+    var firstDir=Directory.CreateDirectory(Path.Combine(temp,"Hearthstone_2000_01_01_00_00_00"));
+    var stream=Path.Combine(firstDir.FullName,"Power.log");
     using var output=new FileStream(stream,FileMode.CreateNew,FileAccess.Write,FileShare.ReadWrite|FileShare.Delete,4096,FileOptions.DeleteOnClose);
     using var writer=new StreamWriter(output);
     int written=0;
@@ -78,9 +85,27 @@ public partial class MainWindow {
     await Feed(6930);await Wait(()=>frame?.Round==2&&plan!=null,"New turn");
     await Feed(53530);await Wait(()=>pendingOptions!=null&&plan?.Choices.Length==3,"Discover");
     await Shot(this,"discover");
-    await Feed(input.Length);await Wait(()=>game?.Truncated==true&&frame?.Round==8&&!active&&plan!=null,"Truncated log");
+    await Feed(input.Length);
+    if(!LimitReached||games.LastOrDefault()?.Frames.LastOrDefault()?.Round!=8||active||frame!=null||plan!=null||
+       pendingOptions!=null||waiting||answer!=""||autoAnswer!=""||!WelcomeTitle.Text.Contains("已暂停"))
+     throw new Exception("Truncated log still shows stale advice");
+    await Shot(this,"truncated");Float(this,new());await Shot(overlay!,"truncated-overlay");
+    if(ChoiceStrip.Children[0] is not System.Windows.Controls.Button review)throw new Exception("Review missing");
+    review.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+    await Wait(()=>!follow&&game?.Truncated==true&&frame?.Round==8&&plan!=null&&!active,"Manual review");
+    Latest(this,new());await Wait(()=>!busy&&LimitReached&&frame==null&&plan==null,"Return to truncated log");
     output.SetLength(0);output.Position=0;written=0;
     await Feed(3100);await Wait(()=>game?.Truncated==false&&frame?.Round==1&&active&&game.Frames.Count==1&&plan!=null,"Fresh log");
+    writer.WriteLine("Truncating log, which has reached the size limit of 10000KB");
+    await Feed(written);await Wait(()=>LimitReached&&frame==null&&plan==null,"Marker without new frame");
+    var next=Directory.CreateDirectory(Path.Combine(temp,"Hearthstone_2000_01_02_00_00_00"));
+    Poll();await Wait(()=>!busy&&!LimitReached&&frame==null,"Wait for next session");
+    using var nextFile=new FileStream(Path.Combine(next.FullName,"Power.log"),FileMode.CreateNew,FileAccess.Write,FileShare.ReadWrite|FileShare.Delete,4096,FileOptions.DeleteOnClose);
+    using var nextWriter=new StreamWriter(nextFile);
+    foreach(string row in input.Take(3100))nextWriter.WriteLine(row);
+    nextWriter.Flush();Poll();
+    await Wait(()=>!busy&&frame?.Round==1&&active&&plan!=null&&presence=="实时招募","New session folder");
+    await Shot(overlay!,"resumed-overlay");overlay!.Close();
     File.WriteAllText(Path.Combine(folder,"stream.txt"),"OK");
    }
    File.WriteAllText(Path.Combine(folder,"smoke.txt"),"OK");

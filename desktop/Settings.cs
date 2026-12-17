@@ -7,6 +7,33 @@ using static Tavern.Ui;
 
 namespace Tavern;
 public partial class MainWindow {
+ void SetRecommendedLog(object sender,RoutedEventArgs e){
+  if(LogSettings.GameDir(prefs.Root) is string dir)ChangeLimit(dir,false);
+ }
+ bool ChangeLimit(string dir,bool restore){
+  if(preview!=null)return false;
+  try{
+   var old=LogSettings.State(dir);
+   string message=restore?"恢复酒馆手记首次修改前的日志设置。":
+    $"将单个日志文件的上限从「{old.Label}」改为 {LogSettings.RecommendedLabel}。\n"+
+    "连续对局共用同一个文件。日志按实际需要增长，可能占用更多磁盘空间。\n"+
+    (old.Restore?"保留原始备份。":"备份原设置。")+$"在 client.config 的 [Log] 段写入 FileSizeLimit.Int={LogSettings.RecommendedKB}。";
+   message+="\n\n下次启动炉石生效。正在对局时请等本局结束再重启。\n\n"+dir;
+   if(MessageBox.Show(this,message,"确认日志设置",MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return false;
+   if(LogSettings.State(dir)!=old)throw new IOException("日志设置刚刚发生变化，请重新确认。");
+   LogSettings.Toggle(dir,restore);
+   changedLog=manual==null?path:null;ReadLimit();
+   if(LimitReached)PauseForLogLimit();
+   else{
+    DisplayStatus();RefreshOverlay();
+    Foot.Text="日志设置已保存，下次启动炉石生效。";
+   }
+   return true;
+  }catch(Exception ex){
+   MessageBox.Show(this,ex.Message,"未能修改日志设置",MessageBoxButton.OK,MessageBoxImage.Warning);
+   return false;
+  }
+ }
  void SettingsPage(){
   Header("偏好设置","修改后点「保存设置」。本地教练无需联网，模型服务按需开启。");
   var left=Vertical();var right=Vertical();
@@ -40,23 +67,24 @@ public partial class MainWindow {
   L(health);
   var gameFolder=LogSettings.GameDir(prefs.Root);
   if(gameFolder!=null){
-   try{
-    var state=LogSettings.State(gameFolder);
-    bool restore=state.Restore;
-    var toggle=Small(restore?"还原日志上限":state.Enabled?"已配置长日志":"启用长日志",()=>{
-     if(preview!=null)return;
+   var limits=Vertical();L(limits);
+   void LimitControls(){
+    limits.Children.Clear();
+    void Change(bool restore){
      if(root.Text.Trim()!=prefs.Root){health.Text="请先保存新的日志目录。";return;}
-     var message=restore?"还原酒馆手记改动前的 client.config。下次启动炉石生效。":
-       "将备份并修改炉石目录下的 client.config，写入 [Log] 下的 FileSizeLimit.Int=-1。\n\n这可能明显增加日志占用。请在对局结束后重启炉石，实际写入上限取决于游戏版本。\n\n"+gameFolder;
-     if(MessageBox.Show(this,message,"确认日志设置",MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
-     try{LogSettings.Toggle(gameFolder,restore);SettingsPage();}
-     catch(Exception e){health.Text=e.Message;}
-    });
-    toggle.IsEnabled=restore||!state.Enabled;
-    toggle.HorizontalAlignment=HorizontalAlignment.Left;
-    var sub=Tx(state.Enabled?"已设置长日志，重启炉石后生效。":"日志截断时可选，会增加磁盘占用。",12.5,Soft);
-    L(Horizontal(toggle,sub));
-   }catch{L(Tx("无法读取炉石目录中的 client.config。",13,Soft));}
+     if(ChangeLimit(gameFolder,restore))LimitControls();
+    }
+    try{
+     var state=LogSettings.State(gameFolder);
+     var label=Tx("单文件上限    "+state.Label,14,Honey,true);label.Margin=new(0,0,12,0);
+     var actions=Horizontal(label);
+     if(!state.Recommended)actions.Children.Add(Small("设为 "+LogSettings.RecommendedLabel,()=>Change(false),true));
+     if(state.Restore)actions.Children.Add(Small("还原日志上限",()=>Change(true)));
+     limits.Children.Add(actions);
+     limits.Children.Add(Tx("连续对局共用同一份日志。修改后下次启动炉石生效。",12.5,Soft,false,4));
+    }catch{limits.Children.Add(Tx("无法读取炉石目录中的 client.config。",13,Soft));}
+   }
+   LimitControls();
   }
   L(Divider(15,13));L(TitleText("悬浮窗",23));L(show);L(compact);
   L(Tx("不透明度",14,Soft,false,8));L(Split(opacity,percent));
@@ -95,7 +123,7 @@ public partial class MainWindow {
     await StartCoach();
     if(!coach.Ready){Error("设置已保存，本地服务连接失败。请检查 coach.exe。");return;}
     info.Text="设置已保存。"+(coach.AI?"已加载模型配置，尚未向服务发送问题。":"正在使用离线教练。");info.Foreground=B(Mint);
-    if(reload)SourceFile(null);else if(frame!=null){DisplayStatus();Analyze();}
+    if(reload){ReadLimit();SourceFile(null);}else if(frame!=null){DisplayStatus();Analyze();}
    }catch{Error("保存失败，请检查本机加密或目录权限。");}
    finally{save.IsEnabled=true;}
   };

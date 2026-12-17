@@ -38,6 +38,7 @@ public partial class MainWindow:Window {
   prefs=preview==null?Preferences.Load():new(){Archive=false,SessionKey="",Model=""};
   membership=new(prefs,preview==null);
   InitializeComponent();
+  ReadLimit();
   HeroImage.MouseLeftButtonDown+=(_,_)=>{if(game!=null)Inspect(new(0,"",game.Hero));};
   Width=Math.Min(Width,SystemParameters.WorkArea.Width-12);
   Height=Math.Min(Height,SystemParameters.WorkArea.Height-12);
@@ -117,6 +118,7 @@ public partial class MainWindow:Window {
   Table.Visibility=page==0?Visibility.Visible:Visibility.Collapsed;
   OtherPage.Visibility=page==0?Visibility.Collapsed:Visibility.Visible;
   Stage.Children.Clear();NavSettings.Foreground=B(page==4?Mint:Cream);
+  LogPrompt.Visibility=page!=4&&SuggestLimit?Visibility.Visible:Visibility.Collapsed;
   switch(page){
    case 1:Opponents();break;
    case 2:Timeline();break;
@@ -136,9 +138,25 @@ public partial class MainWindow:Window {
   var dir=Directory.GetDirectories(root,"Hearthstone_*").Max(StringComparer.Ordinal);
   return dir==null?null:Path.Combine(dir,"Power.log");
  }
- void Empty(string title,string message,MatchData? picking=null){
+ LogSettings.Limit? logLimit;
+ bool SuggestLimit=>logLimit is {Small:true} or {KB:-1,Restore:true};
+ string? changedLog;
+ void ReadLimit(){
+  logLimit=LogSettings.Read(prefs.Root);
+  LogPrompt.Content=$"设置 {LogSettings.RecommendedLabel} 日志";
+  LogPrompt.ToolTip="连续对局共用一个日志文件。设置合理的上限可以兼顾完整记录和磁盘占用。";
+  LogPrompt.Visibility=page!=4&&SuggestLimit?Visibility.Visible:Visibility.Collapsed;
+ }
+ string CapacityNotice(){
+  if(!follow||archived||manual!=null||tail==null||logLimit==null||LimitReached)return "";
+  if(path==changedLog)return "日志设置已保存，下次启动炉石生效。";
+  return logLimit.Value.Warning(tail.Offset,game?.Closed==true);
+ }
+ bool LimitReached=>follow&&manual==null&&!archived&&tail?.Data.Truncated==true;
+ void Empty(string title,string message,MatchData? picking=null,bool paused=false){
   CancelWork();Stop();game=picking;frame=null;plan=null;inspected=null;index=0;active=false;
-  if(picking==null)games=[];
+  pendingOptions=null;answer=autoAnswer=autoMark="";Status.ToolTip=Foot.ToolTip=null;
+  if(picking==null&&!paused)games=[];
   EmptySurface.Visibility=Visibility.Visible;PlaySurface.Visibility=Visibility.Hidden;
   ((UIElement)SideScroll.Parent).Visibility=Visibility.Hidden;
   Table.Children[1].Visibility=Visibility.Hidden;
@@ -150,10 +168,25 @@ public partial class MainWindow:Window {
     el.ToolTip=Catalog.Find(code).Power;ChoiceStrip.Children.Add(el);
    }
   }
-  Status.Text=title;Foot.Text=message;Dot.Fill=B("#E0AF6B");GameIndex.Text="";
+  Status.Text=title;Foot.Text=message.Replace('\n',' ');Dot.Fill=B("#E0AF6B");GameIndex.Text="";
   Older.IsEnabled=Newer.IsEnabled=false;
   if(page==1||page==2)Navigate(page);
   RefreshOverlay();
+ }
+ void PauseForLogLimit(){
+  var last=games.LastOrDefault();
+  var step=last?.Frames.LastOrDefault();
+  var line=step==null?"炉石日志已达上限。":$"最后记录   第 {step.Round} 回合   ·   {step.Time}";
+  string setting=logLimit switch{
+   {Small:true}=>$"建议将上限调至 {LogSettings.RecommendedLabel}。",
+   {KB:>0} limit=>$"已设置 {limit.Label} 上限。",
+   _=>""
+  };
+  Empty("日志已截断 · 实时建议已暂停",line+"\n"+setting+"请在本局结束后重启炉石。\n手记会自动跟踪新日志。",paused:true);
+  if(step!=null){
+   var review=Small("回看截断前的牌桌",()=>{follow=false;index=last!.Frames.Count-1;Choose(games.Count-1);});
+   review.Margin=new(0,14,0,0);ChoiceStrip.Children.Add(review);
+  }
  }
  void DisplayStatus(){
   if(frame==null||game==null)return;
@@ -168,7 +201,10 @@ public partial class MainWindow:Window {
   if(game.Truncated&&warning==""){
    Status.ToolTip="本次 Power.log 已达到游戏的写入上限，缺失的回合无法恢复。请在本局结束后重启炉石，新日志将自动跟踪。";
    Foot.Text+="      本局结束后重启炉石以恢复记录";
-  }else Status.ToolTip=null;
+  }else{
+   Status.ToolTip=null;
+   if(warning==""&&CapacityNotice() is {Length:>0} notice)Foot.Text=notice;
+  }
   ReturnLive.Content=active?"正在跟踪":game.Truncated&&latest?"检查新日志":"跟踪最新";
   ReturnLive.IsEnabled=!active;
   Older.IsEnabled=which>0;Newer.IsEnabled=which+1<games.Count;
@@ -196,7 +232,13 @@ public partial class MainWindow:Window {
      if(WelcomeTitle.Text!=msg||frame!=null)Empty(msg,"启动炉石传说并进入酒馆战棋，或在设置里选择 Logs 目录。也可以直接打开已有的 Power.log。");
      return;
     }
-    tail=new Tail(file);follow=true;warning="";
+     tail=new Tail(file);follow=true;warning="";ReadLimit();
+     if(manual==null&&LogSettings.GameDir(prefs.Root) is string dir){
+      var session=Directory.GetParent(file);
+      if(session!=null&&session.Name.StartsWith("Hearthstone_",StringComparison.OrdinalIgnoreCase)&&
+         File.GetLastWriteTimeUtc(Path.Combine(dir,"client.config"))>session.CreationTimeUtc)
+       changedLog=file;
+     }
     Empty("正在解析对局","正在整理商店、场面和公开交战记录。");
    }
    var local=tail;
@@ -212,7 +254,12 @@ public partial class MainWindow:Window {
     return;
    }
    when=modified=date;
-   if(fresh.Count==0){Empty("等待酒馆战棋","已找到 Power.log，进入单人酒馆战棋后将自动显示牌桌。");return;}
+   if(fresh.Count==0){
+    games=[];
+    if(LimitReached)PauseForLogLimit();
+    else Empty("等待酒馆战棋","已找到 Power.log，进入单人酒馆战棋后将自动显示牌桌。");
+    return;
+   }
    await Task.Run(()=>Persist(fresh,date));
    if(local!=tail||operation!=epoch||closed)return;
    games=fresh;
@@ -228,6 +275,7 @@ public partial class MainWindow:Window {
  void Choose(int n){
   if(n<0||n>=games.Count)return;
   var old=game;which=n;game=games[n];
+  if(LimitReached){PauseForLogLimit();return;}
   if(game.Frames.Count==0){
    Empty("选择英雄","候选英雄来自当前日志。选择后等待第一轮招募。",game);return;
   }

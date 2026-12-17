@@ -188,6 +188,7 @@
    <Border Grid.Row="2" BorderBrush="#5D3B2E" BorderThickness="0,1,0,0" Background="#F1171117">
     <DockPanel Margin="22,0">
      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+       <Button x:Name="LogPrompt" Visibility="Collapsed" Click="SetRecommendedLog" Background="{StaticResource Aqua}" Margin="0,3,11,3" FontSize="12" Padding="9,1"/>
       <Button x:Name="Older" Click="OlderGame" Style="{StaticResource Bare}" Content="‹  上局" FontSize="12" Padding="6,1"/>
       <TextBlock x:Name="GameIndex" Foreground="#CBB297" VerticalAlignment="Center" Margin="4,0" FontSize="12"/>
       <Button x:Name="Newer" Click="NewerGame" Style="{StaticResource Bare}" Content="下局  ›" FontSize="12" Padding="6,1"/>

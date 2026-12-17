@@ -77,6 +77,7 @@ public partial class MainWindow {
   var body=Vertical();
   void Add(UIElement v)=>body.Children.Add(v);
   if(passthrough)Add(Tx("鼠标已穿透    Ctrl + Alt + L 解除",12,Mint,true,0,7));
+  if(CapacityNotice() is {Length:>0} notice)Add(Tx(notice,12.5,Honey,false,0,6));
   if(frame is Frame f&&game!=null){
    Add(Split(One($"第 {f.Round} 回合    {f.Tier} 本    约 {Num(f.Gold)} 金",14,Cream,true),One(presence,12,active?Mint:Honey)));
    Add(Divider(8,8,"#A2765031"));
@@ -121,7 +122,7 @@ public partial class MainWindow {
     }
    }
   }else{
-   Add(Tx(WelcomeTitle.Text,16,Mint,true));
+   Add(Tx(WelcomeTitle.Text,16,LimitReached?Honey:Mint,true));
    if(game?.Choices.LastOrDefault() is Choice choices){
     foreach(string id in choices.Options){
      var hero=Catalog.Find(id);Add(Tx(hero.Name,14,Honey,true,7,1));Add(Tx(hero.Power,13,Soft));

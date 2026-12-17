@@ -4,13 +4,13 @@
 
 酒馆手记是国服《炉石传说》单人酒馆战棋的 Windows 桌面助手。招募时在悬浮窗里看选牌、升本与阵容建议，战斗后查上次交手的站位，结束后逐回合复盘。离线分析、图鉴和存档无需注册。
 
-**[官网与功能预览](https://tavern.fanapi.cc/) · [Windows 安装包](https://s3.fanapi.cc/tavern-releases/v0.3.1/Tavern-0.3.1-Setup-x64.exe) · [免安装版](https://s3.fanapi.cc/tavern-releases/v0.3.1/Tavern-0.3.1-Portable-x64.zip) · [GitHub Releases](https://github.com/Fansky123/Tavern/releases)**
+**[官网与功能预览](https://tavern.fanapi.cc/) · [Windows 安装包](https://s3.fanapi.cc/tavern-releases/v0.3.2/Tavern-0.3.2-Setup-x64.exe) · [免安装版](https://s3.fanapi.cc/tavern-releases/v0.3.2/Tavern-0.3.2-Portable-x64.zip) · [GitHub Releases](https://github.com/Fansky123/Tavern/releases)**
 
-### 安装 v0.3.1
+### 安装 v0.3.2
 
 支持 Windows 10 / 11 x64，两版都包含 .NET 运行时。安装包提供中文安装向导和卸载入口。使用免安装版请解压全部文件，双击 `Tavern.exe` 并保留同目录的 `coach.exe`。
 
-当前程序未进行代码签名。可在 PowerShell 中执行 `Get-FileHash .\Tavern-0.3.1-Setup-x64.exe -Algorithm SHA256`，与 [校验文件](https://s3.fanapi.cc/tavern-releases/v0.3.1/SHA256SUMS.txt) 或 [对应版本的发布记录](https://github.com/Fansky123/Tavern/releases/tag/v0.3.1) 核对。遇到校验不一致请停止安装。
+当前程序未进行代码签名。可在 PowerShell 中执行 `Get-FileHash .\Tavern-0.3.2-Setup-x64.exe -Algorithm SHA256`，与 [校验文件](https://s3.fanapi.cc/tavern-releases/v0.3.2/SHA256SUMS.txt) 或 [对应版本的发布记录](https://github.com/Fansky123/Tavern/releases/tag/v0.3.2) 核对。遇到校验不一致请停止安装。
 
 ![实时牌桌和酒馆教练](site/assets/table.webp)
 
@@ -25,7 +25,7 @@
 ## 打开第一局
 
 1. 默认寻找 D:\Hearthstone\Logs 中最新的 Hearthstone_…\Power.log。其他安装位置请在齿轮菜单选择 Logs 目录并保存，或手动打开一份 Power.log。
-2. 启动炉石并进入单人酒馆战棋。看到「实时招募」代表正在跟踪有新记录的对局。战斗中会保留上一张招募快照。导入日志、历史存档、已结束和已截断的对局有单独的状态提示。
+2. 启动炉石前，如底栏出现「设置 512 MB 日志」，建议点它并确认。随后进入单人酒馆战棋。看到「实时招募」代表正在跟踪有新记录的对局。战斗中会保留上一张招募快照。
 3. 用右上角按钮切换悬浮窗。拖动悬浮窗标题移动位置，点折叠图标切换精简视图。推荐窗口化或无边框显示，独占全屏下未验证。
 4. 点击回合、卡牌或历史购买，查看对应时间点的场面。拖动时间条或使用播放按钮以 1×、2×、4× 速度浏览操作。点「跟踪最新」恢复跟踪。
 
@@ -52,7 +52,13 @@
 
 默认自动保存解析后的快照，在设置中可关闭后续保存。存档在 %LOCALAPPDATA%\TavernCompanion\Replays，配置在同级 preferences.json。存档不保存原始日志、玩家昵称、账号、提问或密钥。旧日志被游戏清理后，可从「对局复盘」打开已有存档。程序不自动清理炉石文件。
 
-当 Power.log 出现 Truncating log 时，后续没有写入的记录无法恢复。结束当前对局后重新启动炉石，程序会查找新目录。设置里可选择「启用长日志」。它仅在找到 Hearthstone.exe 且你主动确认后，备份安装目录的 client.config 并设置 [Log] 段的 FileSizeLimit.Int=-1。此操作可能显著增加磁盘使用，需重启炉石，效果取决于游戏版本。可在原设置位置还原，若配置已被其他工具改动则停止覆盖。该功能在临时目录测试，未替用户变更游戏配置。
+炉石在 Power.log 写入 `Truncating log` 后，实时跟踪会暂停，悬浮窗会收起旧建议。主窗口的「回看截断前的牌桌」可以查看已记录的回合。未写入的回合无法恢复。
+
+**建议把单个日志文件的上限设为 512 MB。** 炉石默认约 10 MB 的上限可能在对局中途用完。连续对局会共用同一个 Power.log，文件按实际记录量增长。设为 512 MB 后，手记会在预计剩余容量不超过 128 MB 时提醒你打完本局再重启炉石。各次启动的其他日志和历史文件另计。
+
+点击底栏「设置 512 MB 日志」或齿轮菜单中的「设为 512 MB」。确认后，手记会备份安装目录下的 client.config，在 [Log] 段写入 `FileSizeLimit.Int=524288`。已用旧版启用不限大小的用户也可以改用此上限，原备份会保留。点击「还原日志上限」可恢复首次修改前的状态。检测到配置被其他程序改动时，手记会停止覆盖。
+
+修改要等下次启动炉石才生效，实际写入行为取决于游戏版本。如当前正在对局，请打完再完全退出并重新启动炉石。手记会在 Logs 目录查找新的 Power.log。若已手动导入回放，先点「跟踪最新」。
 
 如果完全没有 Power.log，可检查 %LOCALAPPDATA%\Blizzard\Hearthstone\log.config 的 [Power] 段是否有 LogLevel=1、FilePrinting=true 和 Verbose=true。程序不改动该文件。也可在首次运行前通过 TAVERN_LOGS 指向其他日志目录。
 
@@ -98,7 +104,7 @@ dotnet run --project tests/ReplayTests.csproj -c Release -- frames.json "D:\日�
 
 测试首个日志需包含可识别的完整招募快照。--preview 文件夹 会在提供合适日志时生成本地 UI 截图并自动关闭。自动化预览不使用用户密钥和实际存档。tools/catalog.cjs 可从本地 HearthstoneJSON 完整中文卡库更新已知条目，--art 可补充缺失牌图。tools/paint.py 用 Pillow 生成自绘图标和纸张纹理。
 
-v0.3.1 发布前在一份国服日志和七局脱敏记录上验证了 1,145 个招募快照。样本中的 142 次可识别拖动购买均能匹配到前一张商店快照。游戏补丁可能改变日志格式或卡牌效果，请在游戏中核对实际费用和属性。当前主要支持单人模式。
+v0.3.2 在两份国服日志和七局脱敏记录上验证了 1,192 个招募快照。样本中的 156 次可识别拖动购买均能匹配到前一张商店快照。约 445 MB 的合并回放用于验证大文件读取和剩余容量提醒。实际日志上限取决于游戏版本。游戏补丁可能改变日志格式或卡牌效果，请在游戏中核对实际费用和属性。当前主要支持单人模式。
 
 可选桌面集成测试需要将 TAVERN_DESKTOP_EXE 和 TAVERN_DESKTOP_PROOFS 分别设为已构建的 Tavern.exe 和测试截图目录的绝对路径，并将 TAVERN_LOGS 指向有完整招募记录的日志目录。执行 go -C server test ./cmd/tavern-admin -run TestDesktopEndToEnd -count=1 -v。测试使用 127.0.0.1:17818、临时数据库和模拟模型，分别检查两档会员登录、提问、计数与退出。测试不会调用收费模型。
 

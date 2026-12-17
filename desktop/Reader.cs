@@ -7,6 +7,7 @@ namespace Tavern;
 class Reader {
  public readonly List<MatchData> Games=[];
  public MatchData? Current=>game;
+ public bool Truncated {get;private set;}
  MatchData? game;
  sealed class Entity(string key){
   public readonly string Id=key;
@@ -145,6 +146,7 @@ class Reader {
   }
  }
  void Begin(string time){
+  Truncated=false;
   if(game!=null)game.Closed=true;
   Games.Add(game=new(){Start=time,Sequence=Games.Count+1});state.Clear();heroes.Clear();buttons.Clear();
   me=bob=slot=owner=stamp=choiceTime=null;current=hero=null;
@@ -167,7 +169,11 @@ class Reader {
    return;
   }
   if(stamp!=null||choiceTime!=null)Commit();
-  if(t.Contains("Truncating log")&&game!=null)game.Truncated=true;
+  if(t.Contains("Truncating log",StringComparison.Ordinal)){
+   Truncated=true;
+   if(game!=null)game.Truncated=true;
+   return;
+  }
   i=t.IndexOf(power,StringComparison.Ordinal);if(i<0)return;
   string q=t[(i+power.Length)..].Trim();
   if(q=="CREATE_GAME"){Begin(t.Substring(2,8));return;}

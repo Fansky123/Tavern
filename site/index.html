@@ -49,10 +49,10 @@
         <p class="subtitle"><span></span>炉石传说 · 酒馆战棋助手<span></span></p>
         <p class="pitch">招募时看选牌建议，交手后记住对手阵容。<br>随时问问 AI 教练，下一手该怎么打。</p>
         <div class="actions">
-          <a href="https://s3.fanapi.cc/tavern-releases/v0.3.1/Tavern-0.3.1-Setup-x64.exe" download class="btn primary"><svg><use href="#win"/></svg>下载安装包</a>
-          <a href="https://s3.fanapi.cc/tavern-releases/v0.3.1/Tavern-0.3.1-Portable-x64.zip" download class="btn portable"><svg class="stroke"><use href="#box"/></svg>免安装版</a>
+          <a href="https://s3.fanapi.cc/tavern-releases/v0.3.2/Tavern-0.3.2-Setup-x64.exe" download class="btn primary"><svg><use href="#win"/></svg>下载安装包</a>
+          <a href="https://s3.fanapi.cc/tavern-releases/v0.3.2/Tavern-0.3.2-Portable-x64.zip" download class="btn portable"><svg class="stroke"><use href="#box"/></svg>免安装版</a>
         </div>
-        <div class="spec"><a href="https://github.com/Fansky123/Tavern/releases/tag/v0.3.1" target="_blank" rel="noopener">v0.3.1</a><i></i>Windows 10 / 11 x64<i></i>70.5 MB</div>
+        <div class="spec"><a href="https://github.com/Fansky123/Tavern/releases/tag/v0.3.2" target="_blank" rel="noopener">v0.3.2</a><i></i>Windows 10 / 11 x64<i></i>70.5 MB</div>
         <p class="mobile-note">请在 Windows 电脑上打开此页安装。</p>
       </div>
     </div>
@@ -81,7 +81,7 @@
       <h2 class="fancy">第一次进酒馆</h2>
       <ol>
         <li><h3>安装并打开手记</h3><p>下载 Windows 安装包，按向导完成安装。免安装版请先解压整个文件夹，再打开 Tavern.exe。</p></li>
-        <li><h3>进入单人酒馆战棋</h3><p>启动国服炉石传说。看到「实时招募」就已连接。若还在等待日志，可在设置里选择游戏的 Logs 目录。</p></li>
+        <li><h3>进入单人酒馆战棋</h3><p>如底栏提示「设置 512 MB 日志」，建议先点击确认，再启动国服炉石。看到「实时招募」就已连接。</p></li>
         <li><h3>呼出悬浮窗</h3><p>用 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>T</kbd> 打开或关闭悬浮窗。把它拖到合适的位置，用 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>L</kbd> 切换鼠标穿透。</p></li>
       </ol>
     </div>
@@ -91,9 +91,10 @@
       <h2 class="fancy">常见问题</h2>
       <details><summary>需要注册或开通会员吗？</summary><p>离线教练、对局复盘和图鉴无需注册即可使用。会员 AI 需要登录并开通对应权益，你也可以在设置中使用自己的兼容接口。联网请求可能产生费用。</p></details>
       <details><summary>能看到对手手牌或精确卡池余量吗？</summary><p>手记只读取游戏日志里已公开的对局信息。对手阵容取自上次交手，之后可能已经变化。它无法获知对手隐藏手牌或公共卡池中每张牌的精确数量。</p></details>
+      <details><summary>一局没打完就显示「日志已截断」怎么办？</summary><p>炉石的默认日志上限可能在对局中途用完。打开手记设置，点击「设为 512 MB」，打完本局再重启炉石。连续对局共用同一个文件，预计剩余 128 MB 时会提醒你。截断前的牌桌可以回看，后续未写入的记录无法补回。</p></details>
       <details><summary>一直显示「等待炉石日志」怎么办？</summary><p>先确认游戏进入了单人酒馆战棋，打开设置，检查 Logs 目录是否在更新 Power.log。也可以按 <kbd>Ctrl</kbd> + <kbd>O</kbd> 打开已有日志。详细步骤见 <a href="https://github.com/Fansky123/Tavern#日志与存档">日志与存档说明</a>。</p></details>
       <details><summary>对局数据会被上传吗？</summary><p>离线分析在电脑上完成。选择联网问答或开启自动建议后，所选局面和问题会发给对应服务。手记不会自动上传原始日志，也不会代替你操作游戏。不要在问题中填写账号或密码。</p></details>
-      <details><summary>安装包和免安装版有什么区别？</summary><p>两版都包含运行时和离线教练。安装版会添加开始菜单和卸载入口，免安装版解压即可运行。当前版本未进行代码签名，可用 <a href="https://s3.fanapi.cc/tavern-releases/v0.3.1/SHA256SUMS.txt" download>SHA-256 校验文件</a>核对下载内容，或从 <a href="https://github.com/Fansky123/Tavern/releases/tag/v0.3.1">GitHub Releases</a> 下载。</p></details>
+      <details><summary>安装包和免安装版有什么区别？</summary><p>两版都包含运行时和离线教练。安装版会添加开始菜单和卸载入口，免安装版解压即可运行。当前版本未进行代码签名，可用 <a href="https://s3.fanapi.cc/tavern-releases/v0.3.2/SHA256SUMS.txt" download>SHA-256 校验文件</a>核对下载内容，或从 <a href="https://github.com/Fansky123/Tavern/releases/tag/v0.3.2">GitHub Releases</a> 下载。</p></details>
     </div>
   </section>
 </main>
