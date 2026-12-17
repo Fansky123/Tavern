@@ -81,6 +81,7 @@ public partial class MainWindow {
   if(frame is Frame f&&game!=null){
    Add(Split(One($"第 {f.Round} 回合    {f.Tier} 本    约 {Num(f.Gold)} 金",14,Cream,true),One(presence,12,active?Mint:Honey)));
    Add(Divider(8,8,"#A2765031"));
+   ReviewPanel(Add,true);
    Add(Tx(plan?.Title??(planError!=""?"本地服务未连接":"正在分析牌桌…"),17,Mint,true,0,4));
    if(plan!=null){
     if(!prefs.Compact)Add(Tx(plan.Reason,13.5,Cream,false,0,6));
@@ -103,8 +104,6 @@ public partial class MainWindow {
       Add(Tx($"下轮    {Catalog.Name(f.Next.Code)}    {rival}",14,Mint,true));
       Add(Tx(plan.Risk,13,Soft,false,3,0));
      }
-     if(autoAnswer!="")Add(Tx("本轮开局建议    "+autoAnswer,13,Mint,false,6,0));
-     if(answer!=""&&!waiting)Add(Tx(answer,13,Mint,false,5,0));
      Add(Divider(9,8,"#A2765031"));
      void Strip(string label,Piece[] items){
       if(items.Length==0)return;

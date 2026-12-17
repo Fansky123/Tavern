@@ -28,6 +28,12 @@ class Preferences {
  public double? Top {get;set;}
  public bool Compact {get;set;}
  public bool AutoOverlay {get;set;}
+ public bool MinimizeToTray {get;set;}=true;
+ public bool CloseToTray {get;set;}
+ public string MemberAutoFor {get;set;}="";
+ public string LastMemberTurn {get;set;}="";
+ public static string Fingerprint(string value)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+ public string AccountKey(long id)=>Fingerprint(Platform.TrimEnd('/')+"|"+id);
  public bool Archive {get;set;}=true;
  [System.Text.Json.Serialization.JsonIgnore] public string SessionKey {get;set;}="";
  [System.Text.Json.Serialization.JsonIgnore] public bool AutoAI {get;set;}

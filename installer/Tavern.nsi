@@ -10,7 +10,7 @@ CRCCheck force
 !include LogicLib.nsh
 !include FileFunc.nsh
 !define PRODUCT "酒馆手记"
-!define VERSION "0.3.2"
+!define VERSION "0.3.3"
 !define WEBSITE "https://tavern.fanapi.cc/"
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\TavernCompanion"
 Name "${PRODUCT}"
@@ -28,7 +28,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "welcome.bmp"
 !define MUI_WELCOMEFINISHPAGE_BITMAP_STRETCH FitControl
 !define MUI_WELCOMEPAGE_TITLE "欢迎安装酒馆手记"
-!define MUI_WELCOMEPAGE_TEXT "国服酒馆战棋的 Windows 桌面助手。$\r$\n$\r$\n安装程序会为当前用户安装酒馆手记和离线教练，无需另装运行时。$\r$\n$\r$\n更新前请先关闭正在运行的酒馆手记。"
+!define MUI_WELCOMEPAGE_TEXT "国服酒馆战棋的 Windows 桌面助手。$\r$\n$\r$\n安装程序会为当前用户安装酒馆手记和离线教练，无需另装运行时。$\r$\n$\r$\n更新前请先退出酒馆手记。如已收进系统托盘，请右键图标并选择「退出酒馆手记」。"
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY

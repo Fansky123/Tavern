@@ -95,6 +95,7 @@ public partial class MainWindow {
   }
   if(pane==2){CountPane();return;}
   if(pane==3){QuestionPane();return;}
+  if(pane==0)ReviewPanel(Add,false);
   if(plan==null){
    if(planError!=""){
     Add(Tx(planError,14,Ink,false,0,12));Add(PaperBtn("重新连接",async()=>{await StartCoach();Analyze();},true));
@@ -104,9 +105,6 @@ public partial class MainWindow {
   void Head(string name)=>Add(Tx(name,15,Tea,true,0,5));
   if(pane==0){
    Add(Tx(plan.Title,20,Pine,true,0,4));Add(Tx(plan.Reason,14,Ink));
-   if(autoAnswer!=""){
-    Add(Divider());Head("本回合开局 · 模型建议");Add(Tx(autoAnswer,14,Ink));
-   }
    Add(Divider());
    bool choosing=pendingOptions!=null;
    var points=choosing?plan.Choices:plan.Picks;
@@ -231,18 +229,20 @@ public partial class MainWindow {
    var b=PaperBtn(q,()=>{input.Text=q;input.Focus();input.CaretIndex=q.Length;});b.Padding=new(7,4,7,4);b.Margin=new(0,0,6,6);chips.Children.Add(b);
   }
   var send=PaperBtn(waiting?"取消请求":cloud?"发送局面与问题":"分析这个问题",()=>Ask(),true);
-  input.TextChanged+=(_,_)=>{draft=input.Text;send.IsEnabled=coach.Ready&&draft.Trim()!="";};
+   bool SendReady()=>!Reviewing&&(adviceSource==AdviceSource.Member?membership.Available&&!QuotaFull:coach.Ready)&&draft.Trim()!="";
+   input.TextChanged+=(_,_)=>{draft=input.Text;send.IsEnabled=SendReady();};
   input.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Enter&&Keyboard.Modifiers==ModifierKeys.Control&&send.IsEnabled){Ask();e.Handled=true;}};
-  send.IsEnabled=coach.Ready&&draft.Trim()!="";
+   send.IsEnabled=SendReady();
+   if(Reviewing)Add(Tx("正在分析招募牌面，完成后即可提问。",13,Tea,false,2,6));
   chips.IsEnabled=!waiting;Add(input);Add(chips);Add(send);
   if(answer.Length>0){Add(Divider());Add(Tx(answer,14,Ink));}
   Add(Tx("回答对应当前快照。发送后暂停跟踪，点「跟踪最新」即可恢复。",12.5,Tea,false,14));
  }
  async void Ask(){
   if(waiting){asking?.Cancel();waiting=false;answer="已取消";RenderSide();return;}
-  if(frame==null||string.IsNullOrWhiteSpace(draft)||!coach.Ready)return;
+   if(frame==null||string.IsNullOrWhiteSpace(draft)||Reviewing||(adviceSource!=AdviceSource.Member&&!coach.Ready))return;
   var selected=frame;var request=Request(draft.Trim());Stop();follow=false;DisplayStatus();
-   waiting=true;answer=adviceSource!=AdviceSource.Local?"正在等待模型回答…":"正在分析…";RenderSide();
+    waiting=true;answer=adviceSource!=AdviceSource.Local?"正在等待模型回答…":"正在分析…";RenderSide();RefreshOverlay();
   asking?.Cancel();var cts=asking=new();
   try{
     string reply=adviceSource switch{

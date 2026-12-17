@@ -4,13 +4,13 @@
 
 酒馆手记是国服《炉石传说》单人酒馆战棋的 Windows 桌面助手。招募时在悬浮窗里看选牌、升本与阵容建议，战斗后查上次交手的站位，结束后逐回合复盘。离线分析、图鉴和存档无需注册。
 
-**[官网与功能预览](https://tavern.fanapi.cc/) · [Windows 安装包](https://s3.fanapi.cc/tavern-releases/v0.3.2/Tavern-0.3.2-Setup-x64.exe) · [免安装版](https://s3.fanapi.cc/tavern-releases/v0.3.2/Tavern-0.3.2-Portable-x64.zip) · [GitHub Releases](https://github.com/Fansky123/Tavern/releases)**
+**[官网与功能预览](https://tavern.fanapi.cc/) · [Windows 安装包](https://s3.fanapi.cc/tavern-releases/v0.3.3/Tavern-0.3.3-Setup-x64.exe) · [免安装版](https://s3.fanapi.cc/tavern-releases/v0.3.3/Tavern-0.3.3-Portable-x64.zip) · [GitHub Releases](https://github.com/Fansky123/Tavern/releases)**
 
-### 安装 v0.3.2
+### 安装 v0.3.3
 
 支持 Windows 10 / 11 x64，两版都包含 .NET 运行时。安装包提供中文安装向导和卸载入口。使用免安装版请解压全部文件，双击 `Tavern.exe` 并保留同目录的 `coach.exe`。
 
-当前程序未进行代码签名。可在 PowerShell 中执行 `Get-FileHash .\Tavern-0.3.2-Setup-x64.exe -Algorithm SHA256`，与 [校验文件](https://s3.fanapi.cc/tavern-releases/v0.3.2/SHA256SUMS.txt) 或 [对应版本的发布记录](https://github.com/Fansky123/Tavern/releases/tag/v0.3.2) 核对。遇到校验不一致请停止安装。
+当前程序未进行代码签名。可在 PowerShell 中执行 `Get-FileHash .\Tavern-0.3.3-Setup-x64.exe -Algorithm SHA256`，与 [校验文件](https://s3.fanapi.cc/tavern-releases/v0.3.3/SHA256SUMS.txt) 或 [对应版本的发布记录](https://github.com/Fansky123/Tavern/releases/tag/v0.3.3) 核对。遇到校验不一致请停止安装。
 
 ![实时牌桌和酒馆教练](site/assets/table.webp)
 
@@ -19,8 +19,14 @@
 1. 点击顶部「登录 / 会员」。第一次使用可直接注册，账号支持汉字、字母、数字和部分符号，长度为 3–60 个字符。密码为 10–72 个 UTF-8 字节。勾选记住登录后，客户端用 Windows 当前用户加密保存会话凭证。
 2. 客户端默认连接 https://tavern.fanapi.cc 。平台账号与本机测试账号相互独立。旧版本如仍在本机登录，请先退出，再在「会员服务地址」填入正式地址并保存。不会向新地址转发原来的会话。未登录且保留旧默认值的客户端会自动改用正式地址。
 3. 免费账号可使用离线教练。普通会员默认使用 gpt-6.2-sol，高级会员默认使用 gpt-6.3-astra。模型由后台按当前账号等级选择。两档价格待定，未开放收款时可以联系管理员手动开通。开通、续费后点击「刷新会员状态」。
-4. 在会员中心点击「打开会员教练」，或在牌桌的「问教练」中选「会员 AI」。发送前可检查当前等级与模型。开启「每回合自动请求一次会员建议」后，仅在本次运行中跟踪实时招募时自动分析。每轮自动请求会使用平台额度。
+4. 登录后，在悬浮窗或牌桌点击「AI 分析当前」即可请求一次分析。也可在「问教练」中选择「会员 AI」提出问题。
+5. 如需自动建议，点击悬浮窗的「开启每轮自动」或会员中心的「每轮招募自动分析一次」。首次开启需要确认。手记按服务地址和账号在本机记住选择，切换账号不会沿用原账号的授权。点「关闭自动」即可停止。自动分析仅跟踪实时招募，每轮最多请求一次。手动重新分析会另外使用额度。
+6. 模型名称、分析状态和所用快照的时间在悬浮窗顶部，精简模式也会显示。等待期间可参考下方的离线教练。如果提示「牌桌已变化」，先核对当前手牌和金币，必要时点击「重新分析」。
 5. 在线购买开放后，可以选择支付宝或微信支付。核对套餐、天数与价格后，在浏览器完成付款，回到会员中心刷新。订单仅在后台确认有效支付通知后生效。未到账请保留订单号，避免重复付款。
+
+## 系统托盘
+
+默认最小化到 Windows 系统托盘，悬浮窗与跟踪继续工作。左键点击图标恢复主窗口，右键可切换悬浮窗、打开设置或完全退出。关闭按钮默认退出应用，可在「偏好设置 → 系统托盘」改为收进托盘。更新前请先退出托盘中的手记。
 
 ## 打开第一局
 
@@ -56,11 +62,11 @@
 
 **建议把单个日志文件的上限设为 512 MB。** 炉石默认约 10 MB 的上限可能在对局中途用完。连续对局会共用同一个 Power.log，文件按实际记录量增长。设为 512 MB 后，手记会在预计剩余容量不超过 128 MB 时提醒你打完本局再重启炉石。各次启动的其他日志和历史文件另计。
 
-点击底栏「设置 512 MB 日志」或齿轮菜单中的「设为 512 MB」。确认后，手记会备份安装目录下的 client.config，在 [Log] 段写入 `FileSizeLimit.Int=524288`。已用旧版启用不限大小的用户也可以改用此上限，原备份会保留。点击「还原日志上限」可恢复首次修改前的状态。检测到配置被其他程序改动时，手记会停止覆盖。
+在齿轮菜单的「日志与存档」中选择 128、256、512 或 1024 MB。512 MB 为推荐值。确认后，手记会备份安装目录的 client.config 并写入 [Log] 段的 FileSizeLimit.Int。反复调节会保留最初的备份，点击「还原日志上限」可恢复原状态。其他程序修改过配置时，手记会停止覆盖。
 
 修改要等下次启动炉石才生效，实际写入行为取决于游戏版本。如当前正在对局，请打完再完全退出并重新启动炉石。手记会在 Logs 目录查找新的 Power.log。若已手动导入回放，先点「跟踪最新」。
 
-如果完全没有 Power.log，可检查 %LOCALAPPDATA%\Blizzard\Hearthstone\log.config 的 [Power] 段是否有 LogLevel=1、FilePrinting=true 和 Verbose=true。程序不改动该文件。也可在首次运行前通过 TAVERN_LOGS 指向其他日志目录。
+如果没有 Power.log，请打开「日志与存档」，检查目录并选择「启用详细日志」。确认后，手记会备份 %LOCALAPPDATA%\Blizzard\Hearthstone\log.config 并配置 [Power] 段的 LogLevel=1、FilePrinting=true 和 Verbose=true，可在原位置还原。重新启动炉石后生效。也可在首次运行前通过 TAVERN_LOGS 指向其他日志目录。
 
 ## 教练与隐私
 
@@ -104,7 +110,7 @@ dotnet run --project tests/ReplayTests.csproj -c Release -- frames.json "D:\日�
 
 测试首个日志需包含可识别的完整招募快照。--preview 文件夹 会在提供合适日志时生成本地 UI 截图并自动关闭。自动化预览不使用用户密钥和实际存档。tools/catalog.cjs 可从本地 HearthstoneJSON 完整中文卡库更新已知条目，--art 可补充缺失牌图。tools/paint.py 用 Pillow 生成自绘图标和纸张纹理。
 
-v0.3.2 在两份国服日志和七局脱敏记录上验证了 1,192 个招募快照。样本中的 156 次可识别拖动购买均能匹配到前一张商店快照。约 445 MB 的合并回放用于验证大文件读取和剩余容量提醒。实际日志上限取决于游戏版本。游戏补丁可能改变日志格式或卡牌效果，请在游戏中核对实际费用和属性。当前主要支持单人模式。
+v0.3.3 在三份国服日志和七局脱敏记录上验证了 1,256 个招募快照。样本中的 181 次可识别拖动购买均能匹配到前一张商店快照。约 445 MB 的合并回放用于验证大文件读取和剩余容量提醒。实际日志上限取决于游戏版本。游戏补丁可能改变日志格式或卡牌效果，请在游戏中核对实际费用和属性。当前主要支持单人模式。
 
 可选桌面集成测试需要将 TAVERN_DESKTOP_EXE 和 TAVERN_DESKTOP_PROOFS 分别设为已构建的 Tavern.exe 和测试截图目录的绝对路径，并将 TAVERN_LOGS 指向有完整招募记录的日志目录。执行 go -C server test ./cmd/tavern-admin -run TestDesktopEndToEnd -count=1 -v。测试使用 127.0.0.1:17818、临时数据库和模拟模型，分别检查两档会员登录、提问、计数与退出。测试不会调用收费模型。
 

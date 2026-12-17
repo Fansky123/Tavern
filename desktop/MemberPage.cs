@@ -20,7 +20,7 @@ public partial class MainWindow{
   MemberLabel.Text=current==null?(membership.SignedIn?"会员中心":"登录 / 会员"):MemberName(current.User.Tier);
   MemberButton.ToolTip=current==null?"登录或开通会员":current.User.Name+"   "+current.Model;
   ModelState.Text=membership.Available?MemberName(current!.User.Tier):coach.Ready?coach.AI?"个人接口":"本地分析":"服务未启动";
-  if(!membership.Available)memberAI=false;
+  if(!membership.Available&&reviewMember)ClearReview();
  }
  void Members(object s,RoutedEventArgs e){
   orderPage=1;regMode=showPassword=false;accountMessage="";
@@ -36,12 +36,15 @@ public partial class MainWindow{
   catch{accountMessage="会员信息读取失败，请稍后刷新。";}
   if(closed)return;
   Identity();
-  if(!membership.SignedIn){loadedOrders=null;memberAI=false;purchaseIds.Clear();}
+  if(!membership.SignedIn){loadedOrders=null;purchaseIds.Clear();}
+  if(membership.Available&&previous?.User.ID!=membership.Current?.User.ID)adviceSource=AdviceSource.Member;
+  if(!membership.Available&&adviceSource==AdviceSource.Member)adviceSource=AdviceSource.Local;
   if(page==5&&!showPassword&&(history||previous!=membership.Current))MemberPage();
-  if(page==0&&pane==3&&!waiting&&frame!=null&&previous!=membership.Current)RenderSide();
+  if(previous!=membership.Current||history)RefreshReview();
+  TryAutoReview();
  }
  void ResetAccount(){
-  CancelWork();adviceSource=AdviceSource.Local;memberAI=false;showPassword=regMode=false;
+  CancelWork();adviceSource=AdviceSource.Local;showPassword=regMode=false;
   autoMark=answer=autoAnswer="";loadedOrders=null;purchaseIds.Clear();orderPage=1;Identity();
   if(frame!=null){RenderSide();RefreshOverlay();if(plan==null)Analyze();}
  }
@@ -89,7 +92,7 @@ public partial class MainWindow{
        ResetAccount();accountMessage="密码已修改，请重新登录。";if(page==5)MemberPage();
       }else{
        await membership.Login(lastName,password.Password,regMode,remember.IsChecked==true);
-       regMode=false;Identity();await RefreshProfile(true);
+        regMode=false;Identity();if(membership.Available)adviceSource=AdviceSource.Member;await RefreshProfile(true);
       }
      }catch(Exception ex){
       feedback.Text=ex is AccountError?ex.Message:"操作未完成，请检查会员服务。";
@@ -119,13 +122,9 @@ public partial class MainWindow{
    L(Tx(p.Model==""?"离线教练":p.Model,16,Mint,true));
    if(p.Model!="")L(Tx($"今日用量    {p.Used} / "+(p.Limit==0?"不限":p.Limit.ToString()),13,Soft,false,5));
    L(Divider(18,16));
-   var auto=new CheckBox{IsChecked=memberAI,IsEnabled=membership.Available,Content=Tx("每回合自动请求一次会员建议",14,Cream),VerticalContentAlignment=VerticalAlignment.Center};
-   auto.Click+=(_,_)=>{
-    memberAI=auto.IsChecked==true;
-    if(memberAI){prefs.AutoAI=false;if(active&&frame!=null)Analyze();}
-    else automatic?.Cancel();
-   };L(auto);
-   L(Tx("仅本次启动有效。开启后，每轮招募时会发送局面，占用会员额度。",13,Soft,false,8,13));
+   var auto=new CheckBox{IsChecked=MemberAuto,IsEnabled=membership.Available||MemberAuto,Content=Tx("每轮招募自动分析一次",14,Cream),VerticalContentAlignment=VerticalAlignment.Center};
+   auto.Click+=(_,_)=>{ToggleMemberAuto(this);auto.IsChecked=MemberAuto;};L(auto);
+   L(Tx("在本机记住此账号的选择。仅自动发送实时招募牌面，使用会员额度。回放时需手动分析。",13,Soft,false,8,13));
    var ask=Small("打开会员教练",()=>{adviceSource=AdviceSource.Member;answer="";Navigate(0);CoachTab(3);},true);
    ask.IsEnabled=membership.Available&&frame!=null;ask.Margin=new(0,0,0,7);L(ask);
    if(frame==null)L(Tx("有招募记录后即可提问。",13,Soft));

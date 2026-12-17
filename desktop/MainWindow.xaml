@@ -88,9 +88,9 @@
       </Button>
       <Button x:Name="NavSettings" Click="Settings" Style="{StaticResource Bare}" FontFamily="Segoe MDL2 Assets" Content="&#xE713;" FontSize="18" Width="43" Height="36" Margin="9,0,5,0" ToolTip="设置"/>
       <Border Width="1" Height="18" Background="#684A39" Margin="1,0,9,0"/>
-      <Button Click="MinWin" Style="{StaticResource Bare}" Content="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="12" Width="32" Height="33" ToolTip="最小化"/>
+      <Button x:Name="MinButton" Click="MinWin" Style="{StaticResource Bare}" Content="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="12" Width="32" Height="33" ToolTip="最小化"/>
       <Button Click="MaxWin" Style="{StaticResource Bare}" Name="MaxButton" Content="&#xE922;" FontFamily="Segoe MDL2 Assets" FontSize="12" Width="32" Height="33" ToolTip="切换最大化"/>
-      <Button Click="Exit" Style="{StaticResource Bare}" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="13" Width="32" Height="33" ToolTip="退出"/>
+      <Button x:Name="ExitButton" Click="Exit" Style="{StaticResource Bare}" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="13" Width="32" Height="33" ToolTip="退出"/>
      </StackPanel>
      <StackPanel x:Name="Tabs" Orientation="Horizontal" HorizontalAlignment="Left"/>
     </DockPanel>

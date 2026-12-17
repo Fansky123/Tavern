@@ -6,4 +6,4 @@
 
 ## 客户端校验
 
-请从[官网](https://tavern.fanapi.cc/)或 [GitHub Releases](https://github.com/Fansky123/Tavern/releases) 下载。v0.3.2 尚未进行 Windows 代码签名，请对照 GitHub 发布记录中的 SHA-256 核实下载是否完整。
+请从[官网](https://tavern.fanapi.cc/)或 [GitHub Releases](https://github.com/Fansky123/Tavern/releases) 下载。v0.3.3 尚未进行 Windows 代码签名，请对照 GitHub 发布记录中的 SHA-256 核实下载是否完整。

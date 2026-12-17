@@ -10,18 +10,18 @@ public partial class MainWindow {
  void SetRecommendedLog(object sender,RoutedEventArgs e){
   if(LogSettings.GameDir(prefs.Root) is string dir)ChangeLimit(dir,false);
  }
- bool ChangeLimit(string dir,bool restore){
+ bool ChangeLimit(string dir,bool restore,int sizeMB=LogSettings.RecommendedMB){
   if(preview!=null)return false;
   try{
    var old=LogSettings.State(dir);
    string message=restore?"恢复酒馆手记首次修改前的日志设置。":
-    $"将单个日志文件的上限从「{old.Label}」改为 {LogSettings.RecommendedLabel}。\n"+
+    $"将单个日志文件的上限从「{old.Label}」改为 {sizeMB} MB。\n"+
     "连续对局共用同一个文件。日志按实际需要增长，可能占用更多磁盘空间。\n"+
-    (old.Restore?"保留原始备份。":"备份原设置。")+$"在 client.config 的 [Log] 段写入 FileSizeLimit.Int={LogSettings.RecommendedKB}。";
+    (old.Restore?"保留原始备份。":"备份原设置。")+$"在 client.config 的 [Log] 段写入 FileSizeLimit.Int={sizeMB*1024}。";
    message+="\n\n下次启动炉石生效。正在对局时请等本局结束再重启。\n\n"+dir;
    if(MessageBox.Show(this,message,"确认日志设置",MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return false;
    if(LogSettings.State(dir)!=old)throw new IOException("日志设置刚刚发生变化，请重新确认。");
-   LogSettings.Toggle(dir,restore);
+   LogSettings.Toggle(dir,restore,sizeMB);
    changedLog=manual==null?path:null;ReadLimit();
    if(LimitReached)PauseForLogLimit();
    else{
@@ -35,7 +35,7 @@ public partial class MainWindow {
   }
  }
  void SettingsPage(){
-  Header("偏好设置","修改后点「保存设置」。本地教练无需联网，模型服务按需开启。");
+  Header("偏好设置","炉石日志配置单独确认，其余偏好点击「保存设置」。");
   var left=Vertical();var right=Vertical();
   CheckBox Check(string text,bool value)=>new(){Foreground=B(Cream),IsChecked=value,Content=Tx(text,14,Cream),VerticalContentAlignment=VerticalAlignment.Center,Margin=new(0,5,0,5),Cursor=System.Windows.Input.Cursors.Hand};
   var root=new TextBox{Text=prefs.Root};
@@ -47,6 +47,8 @@ public partial class MainWindow {
   var archive=Check("自动将对局快照保存在本机",prefs.Archive);
   var show=Check("启动酒馆手记时打开悬浮窗",prefs.AutoOverlay);
   var compact=Check("使用精简悬浮窗",prefs.Compact);
+  var trayMin=Check("最小化时收进系统托盘",prefs.MinimizeToTray);
+  var trayClose=Check("关闭主窗口时收进托盘，保留悬浮窗",prefs.CloseToTray);
   var opacity=new Slider{Minimum=50,Maximum=100,Value=prefs.Opacity*100,Margin=new(0,6,5,4),TickFrequency=1,IsSnapToTickEnabled=true};
   var percent=One($"{opacity.Value:F0}%",14,Mint,true,52);
   opacity.ValueChanged+=(_,_)=>percent.Text=$"{opacity.Value:F0}%";
@@ -63,34 +65,60 @@ public partial class MainWindow {
   L(archive);
   var location=Tx(Path.Combine(Preferences.DirectoryPath,"Replays"),12.5,Soft,false,2,4);
   L(location);
-  var health=Tx(LogSettings.HasPower()?"已检测到详细 Power 日志配置。":"未检测到详细 Power 日志。可先打开已有的 Power.log。",13,Mint,false,7,6);
-  L(health);
+  var health=Tx("",13,Mint,false,6,6);
+  var power=Horizontal();L(power);
+  void RefreshPower(){
+   bool enabled=LogSettings.HasPower(),restore=File.Exists(Path.Combine(LogSettings.PowerFolder,"log.config.tavern.sha256"));
+   power.Children.Clear();
+   health.Text=enabled?"详细 Power 日志已配置":"尚未启用详细 Power 日志";
+   health.Foreground=B(enabled?Mint:Honey);health.Margin=new(0,5,12,5);power.Children.Add(health);
+   if(enabled&&!restore)return;
+   power.Children.Add(Small(restore?"还原详细日志":"启用详细日志",()=>{
+    if(preview!=null)return;
+    var prompt=restore?"恢复手记修改前的 log.config。":"备份炉石 log.config 并启用 Power 对局记录，供客户端读取牌桌。日志会占用磁盘空间。";
+    if(MessageBox.Show(this,prompt+"\n\n下次启动炉石生效。正在对局时请等本局结束。\n"+LogSettings.PowerFolder,"确认日志设置",MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
+    try{LogSettings.SetPower(LogSettings.PowerFolder,restore);RefreshPower();Foot.Text="详细日志设置已保存，下次启动炉石生效。";}
+    catch(Exception ex){MessageBox.Show(this,ex.Message,"未能修改详细日志");}
+   }));
+  }
+  RefreshPower();
   var gameFolder=LogSettings.GameDir(prefs.Root);
   if(gameFolder!=null){
    var limits=Vertical();L(limits);
    void LimitControls(){
     limits.Children.Clear();
-    void Change(bool restore){
+    void Change(bool restore,int size=LogSettings.RecommendedMB){
      if(root.Text.Trim()!=prefs.Root){health.Text="请先保存新的日志目录。";return;}
-     if(ChangeLimit(gameFolder,restore))LimitControls();
+     if(ChangeLimit(gameFolder,restore,size))LimitControls();
     }
     try{
      var state=LogSettings.State(gameFolder);
-     var label=Tx("单文件上限    "+state.Label,14,Honey,true);label.Margin=new(0,0,12,0);
+     string used=manual==null&&!archived&&tail!=null?$"    ·    已写 {tail.Offset/1048576d:F1} MB":"";
+     var label=Tx("单文件上限    "+state.Label+used,14,Honey,true);label.Margin=new(0,0,12,0);
      var actions=Horizontal(label);
-     if(!state.Recommended)actions.Children.Add(Small("设为 "+LogSettings.RecommendedLabel,()=>Change(false),true));
      if(state.Restore)actions.Children.Add(Small("还原日志上限",()=>Change(true)));
      limits.Children.Add(actions);
+     var choices=new WrapPanel{Margin=new(0,6,0,0)};
+     foreach(int size in LogSettings.Sizes){
+      var current=state.KB==size*1024;
+      var option=Small(size+" MB"+(size==LogSettings.RecommendedMB?" 推荐":""),()=>Change(false,size),current);
+      option.Margin=new(0,0,7,3);option.ToolTip=current?"当前设置":"将上限设为 "+size+" MB";
+      option.IsHitTestVisible=!current;option.Focusable=!current;choices.Children.Add(option);
+     }
+     limits.Children.Add(choices);
      limits.Children.Add(Tx("连续对局共用同一份日志。修改后下次启动炉石生效。",12.5,Soft,false,4));
     }catch{limits.Children.Add(Tx("无法读取炉石目录中的 client.config。",13,Soft));}
    }
    LimitControls();
-  }
+  }else L(Tx("选择炉石安装目录内的 Logs 文件夹并保存，即可设置日志大小。",13,Honey));
   L(Divider(15,13));L(TitleText("悬浮窗",23));L(show);L(compact);
   L(Tx("不透明度",14,Soft,false,8));L(Split(opacity,percent));
   L(Tx("Ctrl + Alt + T    显示或隐藏悬浮窗"+(canToggle||preview!=null?"":"（快捷键已被占用）"),14,Honey,false,10));
   L(Tx("Ctrl + Alt + L    切换鼠标穿透"+(canClick||preview!=null?"":"（快捷键已被占用）"),14,Honey,false,4));
   L(Tx("拖动悬浮窗标题可以调整位置。建议使用窗口化或无边框模式。",13,Soft,false,6));
+  R(TitleText("系统托盘",23));R(trayMin);R(trayClose);
+  R(Tx("点击托盘图标恢复主窗口，右键可开关悬浮窗或完全退出。",13,Soft,false,3,6));
+  R(Divider(10,12));
   R(Split(TitleText("个人模型接口",23),Small("会员中心",()=>Members(this,new()),true)));
   R(Tx("使用会员 AI 无需填写个人密钥。这里仅用于自带接口。",13,Soft,false,4,3));
   R(Tx("兼容 Chat Completions 的 HTTPS 接口地址",14,Soft,false,9,6));R(endpoint);
@@ -116,14 +144,15 @@ public partial class MainWindow {
     prefs.Configure(url,id,key,saveKey.IsChecked==true);
     prefs.Root=folder;prefs.Archive=archive.IsChecked==true;prefs.AutoOverlay=show.IsChecked==true;
     prefs.Compact=compact.IsChecked==true;prefs.Opacity=opacity.Value/100;
+    prefs.CloseToTray=trayClose.IsChecked==true;prefs.MinimizeToTray=trayMin.IsChecked==true;TrayLabels();
     prefs.AutoAI=auto.IsChecked==true;
-    if(prefs.AutoAI)memberAI=false;
+    if(prefs.AutoAI&&MemberAuto)prefs.MemberAutoFor="";
     if(preview==null&&!prefs.Save()){Error("设置未能写入磁盘，当前仅本次有效。");return;}
-    CancelWork();answer=autoAnswer="";adviceSource=AdviceSource.Local;RefreshOverlay();
+    CancelWork();answer="";adviceSource=membership.Available?AdviceSource.Member:AdviceSource.Local;RefreshOverlay();
     await StartCoach();
     if(!coach.Ready){Error("设置已保存，本地服务连接失败。请检查 coach.exe。");return;}
     info.Text="设置已保存。"+(coach.AI?"已加载模型配置，尚未向服务发送问题。":"正在使用离线教练。");info.Foreground=B(Mint);
-    if(reload){ReadLimit();SourceFile(null);}else if(frame!=null){DisplayStatus();Analyze();}
+    if(reload){ReadLimit();SourceFile(null);Navigate(4);}else if(frame!=null){DisplayStatus();Analyze();}
    }catch{Error("保存失败，请检查本机加密或目录权限。");}
    finally{save.IsEnabled=true;}
   };

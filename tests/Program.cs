@@ -103,6 +103,24 @@ foreach(bool existed in new[]{false,true}){
  if(existed?!File.ReadAllBytes(config).SequenceEqual(old):File.Exists(config))throw new Exception("Migration restore failed");
 }
 Console.WriteLine("512 MB, 128 MB remaining warning and unlimited-to-bounded migration OK");
+string logPreferences=Path.Combine(folder,"log.config");
+foreach(string? original in new string?[]{null,"\uFEFF[Other]\r\nKeep=1\r\n[Power]\r\nLogLevel=0\r\nVerbose=false\r\n[Next]\r\nSetting=a\r\n"}){
+ if(original!=null)File.WriteAllText(logPreferences,original);
+ LogSettings.SetPower(folder,false);
+ if(!LogSettings.HasPower(folder)||original!=null&&!File.ReadAllText(logPreferences).Contains("Setting=a"))throw new Exception("Power setup");
+ LogSettings.SetPower(folder,true);
+ if(original==null?File.Exists(logPreferences):!File.ReadAllBytes(logPreferences).SequenceEqual(System.Text.Encoding.UTF8.GetBytes(original)))throw new Exception("Power restore");
+}
+const string baseline="[Graphics]\nKeep=1\n";
+File.WriteAllText(config,baseline);
+foreach(var size in new[]{256,128,512,1024,512}){
+ LogSettings.Toggle(folder,false,size);
+ if(LogSettings.State(folder).KB!=size*1024||File.ReadAllText(config+".tavern.bak")!=baseline)throw new Exception("Log size selection");
+}
+try{LogSettings.Toggle(folder,false,-1);throw new Exception("Unbounded value accepted");}catch(ArgumentOutOfRangeException){}
+LogSettings.Toggle(folder,true);
+if(File.ReadAllText(config)!=baseline)throw new Exception("Lost original during repeated edits");
+Console.WriteLine("All four limits, repeated edits, Power and exact restore OK");
 LogSettings.Toggle(folder,false);File.AppendAllText(config,"\nThirdParty=True");
 try{LogSettings.Toggle(folder,false);throw new Exception("Should preserve changes on upgrade");}catch(IOException){}
 try{LogSettings.Toggle(folder,true);throw new Exception("Should preserve other changes");}catch(IOException){}

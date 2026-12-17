@@ -18,6 +18,15 @@ class Program {
    File.WriteAllText(args[1],JsonSerializer.Serialize(result));return 0;
   }
   var app=new Application();
-  return app.Run(new MainWindow(args.Length==2&&args[0]=="--preview"?args[1]:null));
+  if(args.Length==2&&args[0]=="--preview")return app.Run(new MainWindow(args[1]));
+  // Launching the shortcut again should restore the tray window, never start a second coach.
+  using var wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\TavernCompanion.Show",out bool first);
+  if(!first){wake.Set();return 0;}
+  var window=new MainWindow();
+  var listener=ThreadPool.RegisterWaitForSingleObject(wake,(_,_)=>{
+   if(!app.Dispatcher.HasShutdownStarted)app.Dispatcher.BeginInvoke(window.ShowMain);
+  },null,Timeout.Infinite,false);
+  try{return app.Run(window);}
+  finally{listener.Unregister(null);}
  }
 }

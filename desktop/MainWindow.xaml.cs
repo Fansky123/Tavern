@@ -31,7 +31,6 @@ public partial class MainWindow:Window {
  bool waiting;
  DateTime nextProfile=DateTime.UtcNow.AddMinutes(1);
  readonly Membership membership;
- bool memberAI;
  Piece? inspected;
  public MainWindow(string? preview=null){
   this.preview=preview;
@@ -52,7 +51,9 @@ public partial class MainWindow:Window {
     }
    };
   Loaded+=async delegate{
-   if(preview==null)SetupHotkeys();
+    if(initialized)return;
+    initialized=true;
+    if(preview==null){SetupHotkeys();SetupTray();}
    Navigate(0);Empty("正在读取日志","等待国服酒馆战棋的招募记录。");
    await StartCoach();
    if(closed)return;
@@ -63,7 +64,7 @@ public partial class MainWindow:Window {
   };
   Closed+=delegate{
    closed=true;poller.Stop();Stop();CancelWork();ReleaseHotkeys();overlay?.Close();coach.Dispose();
-   membership.Dispose();if(preview==null)prefs.Save();
+    DisposeTray();membership.Dispose();if(preview==null)prefs.Save();
   };
  }
  async Task StartCoach(){
@@ -82,7 +83,9 @@ public partial class MainWindow:Window {
   if(e.ChangedButton!=MouseButton.Left)return;
   if(e.ClickCount>1)MaxWin(sender,e);else if(e.LeftButton==MouseButtonState.Pressed)DragMove();
  }
- void Exit(object s,RoutedEventArgs e)=>Close();
+ void Exit(object s,RoutedEventArgs e){
+  if(prefs.CloseToTray&&tray!=null)HideToTray();else Close();
+ }
  void MinWin(object s,RoutedEventArgs e)=>WindowState=WindowState.Minimized;
  void MaxWin(object s,RoutedEventArgs e){
   WindowState=WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized;
@@ -103,7 +106,7 @@ public partial class MainWindow:Window {
   }
   e.Handled=true;
  }
- void CancelWork(){planning?.Cancel();asking?.Cancel();automatic?.Cancel();waiting=false;}
+ void CancelWork(){planning?.Cancel();asking?.Cancel();ClearReview();waiting=false;}
  void Navigate(int target){
   page=target;Stop();Tabs.Children.Clear();
   string[] names=["酒馆牌桌","对手情报","对局复盘","卡牌图鉴"];
@@ -279,7 +282,7 @@ public partial class MainWindow:Window {
   if(game.Frames.Count==0){
    Empty("选择英雄","候选英雄来自当前日志。选择后等待第一轮招募。",game);return;
   }
-  if(old?.Start!=game.Start||old.Sequence!=game.Sequence){seat=0;autoAnswer=autoMark="";inspected=null;}
+  if(old?.Start!=game.Start||old.Sequence!=game.Sequence){seat=0;ClearReview();autoMark="";inspected=null;}
   ignore=true;Seek.Maximum=game.Frames.Count-1;ignore=false;
   ShowStep(follow?game.Frames.Count-1:index);
  }
@@ -308,12 +311,13 @@ public partial class MainWindow:Window {
   bool optionsChanged=pendingOptions!=LiveOptions();
   if(changed||optionsChanged){
    planning?.Cancel();asking?.Cancel();waiting=false;answer="";plan=null;planError="";inspected=null;
-   if(old?.Round!=f.Round){autoAnswer="";automatic?.Cancel();}
+   if(old?.Round!=f.Round||!active)ClearReview();
    pendingOptions=LiveOptions();RenderTable();RenderSide();Analyze();
   }
   if(page==1&&changed)Opponents();
   if(page==2&&changed&&!playback.IsEnabled)Timeline();
-  RefreshOverlay();
+  if((!active||game.Closed||game.Truncated||!follow)&&reviewLive){ClearReview();RenderSide();}
+  RefreshOverlay();TryAutoReview();
   if(index==game.Frames.Count-1)Stop();
  }
  Choice? pendingOptions;
@@ -332,19 +336,7 @@ public partial class MainWindow:Window {
    plan=null;planError="教练服务未连接。请确认 coach.exe 和 Tavern.exe 位于同一目录。";
   }
   UpdateRows();if(!waiting)RenderSide();RefreshOverlay();
-  bool platformAuto=memberAI&&membership.Available;
-  if(!active||(memberAI?!platformAuto:!coach.AI||!prefs.AutoAI)||game==null||game.InCombat||game.Choosing||!follow||pendingOptions!=null)return;
-  string key=game.Start+"/"+game.Sequence+"/"+f.Round;
-  if(autoMark==key)return;
-  autoMark=key;automatic?.Cancel();var token=(automatic=new()).Token;
-  try{
-   var req=Request("给出本轮开局的操作顺序和站位建议。");
-   var review=platformAuto?await membership.Ask(req,token):await coach.Ask(req,token);
-   if(token.IsCancellationRequested||closed||key!=autoMark)return;
-   autoAnswer=review;
-   }catch(AccountError ex){if(token.IsCancellationRequested||closed)return;autoAnswer=ex.Message;_=RefreshProfile(false);}
-   catch{if(token.IsCancellationRequested||closed)return;autoAnswer="模型请求未完成，当前继续用本地建议。";}
-  if(pane==0&&!waiting)RenderSide();RefreshOverlay();
+  TryAutoReview();
  }
  void Jump(int i){Stop();follow=false;ShowStep(i);}
  void Open(object s,RoutedEventArgs e){
