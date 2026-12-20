@@ -18,6 +18,9 @@ public partial class MainWindow {
    trayMenu=new Forms.ContextMenuStrip{ShowImageMargin=false};
    Forms.ToolStripItem Add(string title,Action action)=>trayMenu.Items.Add(title,null,(_,_)=>Dispatcher.InvokeAsync(()=>{if(!closed)action();}));
    Add("打开酒馆手记",ShowMain);
+   var play=Add("启动炉石传说",OpenGame);
+   Add("打开战网",OpenPlatform);
+   trayMenu.Items.Add(new Forms.ToolStripSeparator());
    var toggle=Add("打开悬浮窗",()=>Float(this,new()));
    var click=Add("鼠标穿透",()=>SetThrough(!passthrough));
    trayMenu.Items.Add(new Forms.ToolStripSeparator());
@@ -26,6 +29,9 @@ public partial class MainWindow {
    trayMenu.Items.Add(new Forms.ToolStripSeparator());
    Add("退出酒馆手记",Close);
    trayMenu.Opening+=(_,_)=>{
+    RefreshGame(true);
+    play.Text=launcher.State switch{GameState.Running=>"切回炉石传说",GameState.Starting=>"游戏启动中…",_=>"启动炉石传说"};
+    play.Enabled=launcher.State!=GameState.Starting;
     toggle.Text=overlay==null?"打开悬浮窗":"关闭悬浮窗";
     click.Text=passthrough?"解除鼠标穿透":"启用鼠标穿透";
     click.Enabled=overlay!=null&&canClick;

@@ -38,7 +38,7 @@
   </Style>
   <Style x:Key="Nav" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
    <Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Foreground" Value="#DBC3AA"/>
-   <Setter Property="FontSize" Value="16"/><Setter Property="Padding" Value="19,0"/><Setter Property="BorderThickness" Value="0,0,0,3"/>
+    <Setter Property="FontSize" Value="16"/><Setter Property="Padding" Value="9,0"/><Setter Property="BorderThickness" Value="0,0,0,3"/>
   </Style>
   <Style TargetType="TextBox">
    <Setter Property="Background" Value="#271A1F"/><Setter Property="Foreground" Value="#FFF2D6"/><Setter Property="CaretBrush" Value="#FFE2A2"/>
@@ -75,24 +75,35 @@
    <Border Grid.Row="0" MouseLeftButtonDown="DragTitle" BorderBrush="#A66D3E" BorderThickness="0,0,0,2">
     <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#FE372428"/><GradientStop Color="#F21C131B" Offset="1"/></LinearGradientBrush></Border.Background>
     <DockPanel LastChildFill="True" Margin="21,0,10,0">
-     <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" Width="219" IsHitTestVisible="False">
+     <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" Width="198" IsHitTestVisible="False">
       <Image Source="Style/mug.png" Width="49" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
       <TextBlock Text="酒馆手记" Foreground="#FFDB8A" FontFamily="KaiTi" FontSize="29" FontWeight="Bold" VerticalAlignment="Center"/>
      </StackPanel>
      <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-      <Button x:Name="MemberButton" Click="Members" Style="{StaticResource Bare}" Margin="0,0,10,0" ToolTip="我的钱包">
-       <StackPanel Orientation="Horizontal"><Image Source="Style/tier.png" Width="24" Margin="0,0,5,0" RenderOptions.BitmapScalingMode="HighQuality"/><TextBlock x:Name="MemberLabel" Text="登录 / 钱包" FontSize="13" VerticalAlignment="Center"/></StackPanel>
+      <Button x:Name="LaunchButton" Click="LaunchGame" Padding="10,7" Background="{StaticResource Wood}" BorderBrush="#DFA451" ToolTip="通过战网启动炉石传说">
+       <StackPanel Orientation="Horizontal">
+        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE768;" FontSize="14" Foreground="#FFD281" VerticalAlignment="Center" Margin="0,0,6,0"/>
+        <TextBlock x:Name="LaunchLabel" Text="启动炉石" FontWeight="SemiBold" Foreground="#FFDD96"/>
+       </StackPanel>
+      </Button>
+      <Button x:Name="PlatformButton" Click="LaunchPlatform" Style="{StaticResource Bare}" Padding="7,5" ToolTip="打开战网" AutomationProperties.Name="打开战网">
+       <StackPanel Orientation="Horizontal"><TextBlock Text="战网" FontSize="13"/><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8A7;" FontSize="13" VerticalAlignment="Center" Margin="4,0,0,0"/></StackPanel>
+      </Button>
+      <Button x:Name="MemberButton" Click="Members" Style="{StaticResource Bare}" Margin="0,0,5,0" Padding="4,5" ToolTip="我的钱包">
+       <StackPanel Orientation="Horizontal"><Image Source="Style/tier.png" Width="24" Margin="0,0,5,0" RenderOptions.BitmapScalingMode="HighQuality"/><TextBlock x:Name="MemberLabel" Text="登录 / 钱包" FontSize="13" MaxWidth="82" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></StackPanel>
       </Button>
       <Button x:Name="FloatButton" Click="Float" Padding="13,7" BorderBrush="#B6B887" Background="{StaticResource Aqua}" ToolTip="切换悬浮窗   Ctrl + Alt + T">
        <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8A7;" FontSize="16" Foreground="#B5FFEC" VerticalAlignment="Center" Margin="0,0,8,0"/><TextBlock x:Name="FloatLabel" Text="打开悬浮窗" Foreground="#E7FFF4" FontWeight="SemiBold"/></StackPanel>
       </Button>
-      <Button x:Name="NavSettings" Click="Settings" Style="{StaticResource Bare}" FontFamily="Segoe MDL2 Assets" Content="&#xE713;" FontSize="18" Width="43" Height="36" Margin="9,0,5,0" ToolTip="设置"/>
+      <Button x:Name="NavSettings" Click="Settings" Style="{StaticResource Bare}" FontFamily="Segoe MDL2 Assets" Content="&#xE713;" FontSize="18" Width="43" Height="36" Margin="3,0,1,0" ToolTip="设置"/>
       <Border Width="1" Height="18" Background="#684A39" Margin="1,0,9,0"/>
       <Button x:Name="MinButton" Click="MinWin" Style="{StaticResource Bare}" Content="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="12" Width="32" Height="33" ToolTip="最小化"/>
       <Button Click="MaxWin" Style="{StaticResource Bare}" Name="MaxButton" Content="&#xE922;" FontFamily="Segoe MDL2 Assets" FontSize="12" Width="32" Height="33" ToolTip="切换最大化"/>
       <Button x:Name="ExitButton" Click="Exit" Style="{StaticResource Bare}" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="13" Width="32" Height="33" ToolTip="退出"/>
      </StackPanel>
-     <StackPanel x:Name="Tabs" Orientation="Horizontal" HorizontalAlignment="Left"/>
+     <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,0,14,0">
+      <StackPanel x:Name="Tabs" Orientation="Horizontal" Height="63"/>
+     </Viewbox>
     </DockPanel>
    </Border>
    <Grid Grid.Row="1" Margin="23,15,23,12" Name="Table">

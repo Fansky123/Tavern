@@ -9,7 +9,7 @@
  </PropertyGroup>
  <ItemGroup>
   <Compile Include="../desktop/Model.cs;../desktop/Reader.cs;../desktop/Strategy.cs;../desktop/Archive.cs" />
-  <Compile Include="../desktop/LogSettings.cs" />
+  <Compile Include="../desktop/LogSettings.cs;../desktop/GameLauncher.cs" />
   <EmbeddedResource Include="../desktop/cards.json" LogicalName="Tavern.cards.json" />
  </ItemGroup>
 </Project>

@@ -37,6 +37,7 @@ public partial class MainWindow:Window {
   prefs=preview==null?Preferences.Load():new(){Archive=false,SessionKey="",Model=""};
   membership=new(prefs,preview==null);
   InitializeComponent();
+  Activated+=(_,_)=>{if(preview==null)RefreshGame(true);};
   ReadLimit();
   HeroImage.MouseLeftButtonDown+=(_,_)=>{if(game!=null)Inspect(new(0,"",game.Hero));};
   Width=Math.Min(Width,SystemParameters.WorkArea.Width-12);
@@ -45,6 +46,7 @@ public partial class MainWindow:Window {
   playback.Interval=TimeSpan.FromMilliseconds(1550);
   playback.Tick+=(_,_)=>{if(game==null||index+1>=game.Frames.Count)Stop();else{follow=false;ShowStep(index+1);}};
    poller.Tick+=(_,_)=>{
+    if(preview==null&&IsVisible&&WindowState!=WindowState.Minimized)RefreshGame();
     Poll();
     if(membership.SignedIn&&DateTime.UtcNow>=nextProfile&&page!=5&&!waiting){
      nextProfile=DateTime.UtcNow.AddMinutes(1);_=RefreshProfile(false);

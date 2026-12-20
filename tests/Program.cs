@@ -1,5 +1,10 @@
 using Tavern;
 using System.Text.Json;
+if(OperatingSystem.IsWindows()){
+ LaunchChecks.Run((ok,name)=>{if(!ok)throw new Exception(name);});
+ Console.WriteLine("Game launcher checks passed");
+}
+if(args is ["--launcher"])return;
 var all=new List<MatchData>();
 foreach(string path in args.Skip(1)){
  var reader=new Tail(path);

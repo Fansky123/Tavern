@@ -4,13 +4,13 @@
 
 酒馆手记是国服《炉石传说》单人酒馆战棋的 Windows 桌面助手。招募时在悬浮窗里看选牌、升本与阵容建议，战斗后查上次交手的站位，结束后逐回合复盘。离线分析、图鉴和存档无需注册。
 
-**[官网与功能预览](https://tavern.fanapi.cc/) · [Windows 安装包](https://s3.fanapi.cc/tavern-releases/v0.4.2/Tavern-0.4.2-Setup-x64.exe) · [免安装版](https://s3.fanapi.cc/tavern-releases/v0.4.2/Tavern-0.4.2-Portable-x64.zip) · [GitHub Releases](https://github.com/Fansky123/Tavern/releases)**
+**[官网与功能预览](https://tavern.fanapi.cc/tavern/) · [Windows 安装包](https://s3.fanapi.cc/tavern-releases/v0.4.3/Tavern-0.4.3-Setup-x64.exe) · [免安装版](https://s3.fanapi.cc/tavern-releases/v0.4.3/Tavern-0.4.3-Portable-x64.zip) · [GitHub Releases](https://github.com/Fansky123/Tavern/releases)**
 
-### 安装 v0.4.2
+### 安装 v0.4.3
 
 支持 Windows 10 / 11 x64，两版都包含 .NET 运行时。安装包提供中文安装向导和卸载入口。使用免安装版请解压全部文件，双击 `Tavern.exe` 并保留同目录的 `coach.exe`。
 
-当前程序未进行代码签名。可在 PowerShell 中执行 `Get-FileHash .\Tavern-0.4.2-Setup-x64.exe -Algorithm SHA256`，与 [校验文件](https://s3.fanapi.cc/tavern-releases/v0.4.2/SHA256SUMS.txt) 或 [对应版本的发布记录](https://github.com/Fansky123/Tavern/releases/tag/v0.4.2) 核对。遇到校验不一致请停止安装。
+当前程序未进行代码签名。可在 PowerShell 中执行 `Get-FileHash .\Tavern-0.4.3-Setup-x64.exe -Algorithm SHA256`，与 [校验文件](https://s3.fanapi.cc/tavern-releases/v0.4.3/SHA256SUMS.txt) 或 [对应版本的发布记录](https://github.com/Fansky123/Tavern/releases/tag/v0.4.3) 核对。遇到校验不一致请停止安装。
 
 ![实时牌桌和酒馆教练](site/assets/table.webp)
 
@@ -31,6 +31,8 @@
 默认最小化到 Windows 系统托盘，悬浮窗与跟踪继续工作。左键点击图标恢复主窗口，右键可切换悬浮窗、打开设置或完全退出。关闭按钮默认退出应用，可在「偏好设置 → 系统托盘」改为收进托盘。更新前请先退出托盘中的手记。
 
 ## 打开第一局
+
+点顶栏「启动炉石」，通过战网启动《炉石传说》。要先登录或更新，点旁边的「战网」即可单独打开平台。游戏已经运行时，按钮变为「切回炉石」。右键系统托盘图标也有这两个入口。无需先登录手记或选择日志，助手不会自动登录、选区或开始对局。
 
 1. 默认寻找 D:\Hearthstone\Logs 中最新的 Hearthstone_…\Power.log。其他安装位置请在齿轮菜单选择 Logs 目录并保存，或手动打开一份 Power.log。
 2. 启动炉石前，如底栏出现「设置 512 MB 日志」，建议点它并确认。随后进入单人酒馆战棋。看到「实时招募」代表正在跟踪有新记录的对局。战斗中会保留上一张招募快照。
