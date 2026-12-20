@@ -69,6 +69,7 @@ sealed class Membership:IDisposable {
   if(route!="coach"&&route!="analyze")timeout.CancelAfter(TimeSpan.FromSeconds(10));
   try{
    using var req=new HttpRequestMessage(body==null?HttpMethod.Get:HttpMethod.Post,Endpoint+"/api/"+route);
+   req.Headers.Add("X-Game-Assistant","tavern");
    if(token!="")req.Headers.Authorization=new("Bearer",token);
    if(body!=null)req.Content=JsonContent.Create(body);
    using var resp=await http.SendAsync(req,timeout.Token);

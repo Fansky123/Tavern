@@ -4,17 +4,19 @@
 
 酒馆手记是国服《炉石传说》单人酒馆战棋的 Windows 桌面助手。招募时在悬浮窗里看选牌、升本与阵容建议，战斗后查上次交手的站位，结束后逐回合复盘。离线分析、图鉴和存档无需注册。
 
-**[官网与功能预览](https://tavern.fanapi.cc/) · [Windows 安装包](https://s3.fanapi.cc/tavern-releases/v0.4.0/Tavern-0.4.0-Setup-x64.exe) · [免安装版](https://s3.fanapi.cc/tavern-releases/v0.4.0/Tavern-0.4.0-Portable-x64.zip) · [GitHub Releases](https://github.com/Fansky123/Tavern/releases)**
+**[官网与功能预览](https://tavern.fanapi.cc/) · [Windows 安装包](https://s3.fanapi.cc/tavern-releases/v0.4.2/Tavern-0.4.2-Setup-x64.exe) · [免安装版](https://s3.fanapi.cc/tavern-releases/v0.4.2/Tavern-0.4.2-Portable-x64.zip) · [GitHub Releases](https://github.com/Fansky123/Tavern/releases)**
 
-### 安装 v0.4.0
+### 安装 v0.4.2
 
 支持 Windows 10 / 11 x64，两版都包含 .NET 运行时。安装包提供中文安装向导和卸载入口。使用免安装版请解压全部文件，双击 `Tavern.exe` 并保留同目录的 `coach.exe`。
 
-当前程序未进行代码签名。可在 PowerShell 中执行 `Get-FileHash .\Tavern-0.4.0-Setup-x64.exe -Algorithm SHA256`，与 [校验文件](https://s3.fanapi.cc/tavern-releases/v0.4.0/SHA256SUMS.txt) 或 [对应版本的发布记录](https://github.com/Fansky123/Tavern/releases/tag/v0.4.0) 核对。遇到校验不一致请停止安装。
+当前程序未进行代码签名。可在 PowerShell 中执行 `Get-FileHash .\Tavern-0.4.2-Setup-x64.exe -Algorithm SHA256`，与 [校验文件](https://s3.fanapi.cc/tavern-releases/v0.4.2/SHA256SUMS.txt) 或 [对应版本的发布记录](https://github.com/Fansky123/Tavern/releases/tag/v0.4.2) 核对。遇到校验不一致请停止安装。
 
 ![实时牌桌和酒馆教练](site/assets/table.webp)
 
 ## 钱包和平台 AI
+
+从 v0.4.2 起，账号请求携带固定的助手标识 `X-Game-Assistant: tavern`，供共用后台区分酒馆手记与焰镜。标识不包含设备编号、玩家昵称或游戏日志。使用原账号即可，余额和计费方式不变。
 
 1. 点击顶部「登录 / 钱包」。第一次使用可直接注册，账号支持汉字、字母、数字和部分符号，长度为 3–60 个字符。密码为 10–72 个 UTF-8 字节。勾选记住登录后，客户端用 Windows 当前用户加密保存会话凭证。
 2. 客户端默认连接 https://tavern.fanapi.cc 。平台账号与本机测试账号相互独立。旧版本如仍在本机登录，请先退出，再在「账号服务地址」填入正式地址并保存。不会向新地址转发原来的会话。未登录且保留旧默认值的客户端会自动改用正式地址。

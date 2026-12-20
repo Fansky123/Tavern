@@ -10,7 +10,7 @@ CRCCheck force
 !include LogicLib.nsh
 !include FileFunc.nsh
 !define PRODUCT "酒馆手记"
-!define VERSION "0.4.0"
+!define VERSION "0.4.2"
 !define WEBSITE "https://tavern.fanapi.cc/"
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\TavernCompanion"
 Name "${PRODUCT}"
