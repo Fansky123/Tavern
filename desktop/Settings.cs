@@ -45,6 +45,15 @@ public partial class MainWindow {
   });
   choose.Margin=new(8,0,0,0);
   var archive=Check("自动将对局快照保存在本机",prefs.Archive);
+  var remember=Check("根据本机历史给出个性化建议",prefs.Remember);
+  var share=Check("手动向 AI 提问时附上习惯摘要",prefs.ShareHabits);
+  var speak=Check("实时对局中播报关键建议",prefs.Speak);
+  void UpdateMemory(){
+   remember.IsEnabled=archive.IsChecked==true;
+   share.IsEnabled=remember.IsEnabled&&remember.IsChecked==true;
+   if(!share.IsEnabled)share.IsChecked=false;
+  }
+  UpdateMemory();remember.Click+=(_,_)=>UpdateMemory();archive.Click+=(_,_)=>UpdateMemory();
   var show=Check("启动酒馆手记时打开悬浮窗",prefs.AutoOverlay);
   var compact=Check("使用精简悬浮窗",prefs.Compact);
   var trayMin=Check("最小化时收进系统托盘",prefs.MinimizeToTray);
@@ -65,6 +74,22 @@ public partial class MainWindow {
   L(archive);
   var location=Tx(Path.Combine(Preferences.DirectoryPath,"Replays"),12.5,Soft,false,2,4);
   L(location);
+  L(Divider(10,10));
+  L(Split(TitleText("教练记忆",21),Small("我的战绩",()=>Navigate(6))));
+  L(remember);L(share);
+  var memoryInfo=Tx("只统计最近 30 局可评分记录。选择重新统计会保留对局存档，不影响战绩。自动分析不附历史摘要。",13,Soft,false,4,7);
+  L(memoryInfo);
+  L(Small("从现在重新统计",()=>{
+   if(preview!=null)return;
+   prefs.ForgetBefore=DateTime.Now;
+   memoryInfo.Text=prefs.Save()?"已重新开始统计，原有对局存档和战绩保留。":"未能保存设置，重新统计仅本次有效。";
+  }));
+  L(Divider(12,12));
+  var voiceInfo=Tx("使用 Windows 本地语音，每轮招募或独立选牌最多播报一次。回放时静音，不会额外请求 AI。",13,Soft,false,3,7);
+  L(Split(TitleText("语音教练",21),Small("试听",()=>{
+   if(preview==null)voiceInfo.Text=speaker.Say("酒馆手记，下一轮记得检查站位。")?"正在试听本地语音。请保存设置以应用开关。":"播放失败，请检查 Windows 语音包和输出设备。";
+  })));
+  L(speak);L(voiceInfo);L(Divider(8,9));
   var health=Tx("",13,Mint,false,6,6);
   var power=Horizontal();L(power);
   void RefreshPower(){
@@ -143,10 +168,13 @@ public partial class MainWindow {
     bool reload=folder!=prefs.Root;
     prefs.Configure(url,id,key,saveKey.IsChecked==true);
     prefs.Root=folder;prefs.Archive=archive.IsChecked==true;prefs.AutoOverlay=show.IsChecked==true;
+    prefs.Speak=speak.IsChecked==true;prefs.Remember=remember.IsChecked==true;
+    prefs.ShareHabits=share.IsEnabled&&share.IsChecked==true;
+    if(!prefs.Speak)speaker.Stop();
     prefs.Compact=compact.IsChecked==true;prefs.Opacity=opacity.Value/100;
     prefs.CloseToTray=trayClose.IsChecked==true;prefs.MinimizeToTray=trayMin.IsChecked==true;TrayLabels();
     prefs.AutoAI=auto.IsChecked==true;
-    if(prefs.AutoAI&&MemberAuto)prefs.MemberAutoFor="";
+    if(prefs.AutoAI&&MemberAuto)prefs.DecisionAutoFor=prefs.MemberAutoFor="";
     if(preview==null&&!prefs.Save()){Error("设置未能写入磁盘，当前仅本次有效。");return;}
     CancelWork();answer="";adviceSource=membership.Available?AdviceSource.Member:AdviceSource.Local;RefreshOverlay();
     await StartCoach();

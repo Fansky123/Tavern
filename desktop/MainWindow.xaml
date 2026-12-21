@@ -187,6 +187,7 @@
       <TextBlock x:Name="WelcomeTitle" FontSize="28" FontFamily="KaiTi" FontWeight="Bold" Foreground="#FFD994" HorizontalAlignment="Center" Margin="0,14"/>
       <TextBlock x:Name="WelcomeText" Foreground="#EDD9C0" LineHeight="24" TextAlignment="Center" TextWrapping="Wrap"/>
       <WrapPanel Name="ChoiceStrip" HorizontalAlignment="Center"/>
+      <StackPanel x:Name="HeroReview" Margin="4,10,4,0"/>
       <WrapPanel HorizontalAlignment="Center" Margin="0,22,0,0">
        <Button Content="选择日志" Click="Open" Background="{StaticResource Aqua}"/><Button Content="历史对局" Click="History" Margin="10,0"/><Button Content="设置目录" Click="Settings"/><Button Content="跟踪最新" Click="Latest" Margin="10,0,0,0"/>
       </WrapPanel>

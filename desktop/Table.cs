@@ -8,7 +8,7 @@ public partial class MainWindow {
  static string Num(int? x)=>x?.ToString()??"—";
  void RenderTable(){
   if(game==null||frame==null)return;
-  var f=frame;
+  var f=VisibleFrame;
   HeroName.Text=Catalog.Name(game.Hero);HeroName.ToolTip=HeroName.Text;
   HeroImage.Content=Portrait(game.Hero,70,true);
   HeroImage.ToolTip=Catalog.Find(game.Hero).Power;HeroImage.Cursor=Cursors.Hand;
@@ -25,7 +25,8 @@ public partial class MainWindow {
    Economy.Children.Add(k);
   }
   Money("tier",$"{f.Tier} 本",f.Tier>=6?"常规满本":f.LevelCost==null?"升本费未知":$"升本 {f.LevelCost} 金");
-  Money("coin",f.Alternate?"特殊酒馆":$"约 {Num(f.Gold)} 金",f.RollCost==null?"刷新费未知":$"刷新 {f.RollCost} 金");
+  if(pendingOptions!=null)Money("coin",pendingOptions.Kind,"候选 "+pendingOptions.Options.Length+" 项");
+  else Money("coin",f.Alternate?"特殊酒馆":$"约 {Num(f.Gold)} 金",f.RollCost==null?"刷新费未知":$"刷新 {f.RollCost} 金");
   string other=f.Next==null?"尚未公布":Catalog.Name(f.Next.Code);
   var sub=Vertical(One(f.Next?.Out==true?"下轮对手 · 残影":"下轮对手",12.5,"#DCC2A0"),One(other,15,Cream,true,120));
   sub.Margin=new(0,0,9,0);var right=Horizontal(sub,Portrait(f.Next?.Code??"",52));MatchNext.Content=right;
@@ -34,7 +35,7 @@ public partial class MainWindow {
  }
  void UpdateRows(){
   if(frame==null)return;
-  var f=frame;
+  var f=VisibleFrame;
   var candidate=plan?.Picks.FirstOrDefault();
   bool canPick=candidate!=null&&candidate.Score>=0&&candidate.Cost<=f.Gold&&f.Hand.Length<10&&!f.Alternate;
   bool choose=pendingOptions!=null;
@@ -71,7 +72,7 @@ public partial class MainWindow {
   var shop=choose?pendingOptions!.Options.Select((id,i)=>new Piece(i+1,"",id)).ToArray():f.Shop;
   var extras=f.Shop.Where(x=>!Catalog.Find(x.Code).Minion).ToArray();
   string kind=extras.All(x=>Catalog.Find(x.Code).Type=="BATTLEGROUND_SPELL")?"法术":"其他牌";
-  Row(RowShop,choose?"本次发现":"鲍勃的酒馆",shop,choose?"按日志顺序":$"{f.Shop.Length-extras.Length} 个随从    {extras.Length} 张{kind}","当前没有可见的商店卡牌",true);
+  Row(RowShop,pendingOptions?.Kind??"鲍勃的酒馆",shop,choose?"按日志顺序":$"{f.Shop.Length-extras.Length} 个随从    {extras.Length} 张{kind}","当前没有可见的商店卡牌",true);
   Row(RowBoard,"我的战队",f.Board,$"{f.Board.Length} / 7    ·    {(f.Board.Length>=7?"已满场":"空位 "+(7-f.Board.Length))}","战队还没有随从");
   Row(RowHand,"手牌",f.Hand,$"{f.Hand.Length} / 10","手牌为空",hand:true);
  }
@@ -79,7 +80,7 @@ public partial class MainWindow {
  void Inspect(Piece p){inspected=p;RenderSide();}
  void RenderSide(){
   if(frame==null||game==null)return;
-  var f=frame;Side.Children.Clear();CoachTabs.Children.Clear();SideScroll.ScrollToTop();
+  var f=VisibleFrame;Side.Children.Clear();CoachTabs.Children.Clear();SideScroll.ScrollToTop();
   string[] titles=["决策","阵容","记牌","问教练"];
   for(int i=0;i<titles.Length;i++){
    int n=i;bool yes=n==pane&&inspected==null;
@@ -94,8 +95,10 @@ public partial class MainWindow {
    Add(Detail(inspected));return;
   }
   if(pane==2){CountPane();return;}
+  if(Paused){ReviewPanel(Add,false);return;}
   if(pane==3){QuestionPane();return;}
   if(pane==0)ReviewPanel(Add,false);
+  if(pane==1&&pendingOptions==null)AddPivot(Add,f);
   if(plan==null){
    if(planError!=""){
     Add(Tx(planError,14,Ink,false,0,12));Add(PaperBtn("重新连接",async()=>{await StartCoach();Analyze();},true));
@@ -121,11 +124,14 @@ public partial class MainWindow {
     }
     Add(Divider(8,8));
    }
+   if(choosing)return;
    Head("升本与金币");Add(Tx(plan.Economy,14,Ink));
    if(plan.Notes.Length>0)Add(Tx(string.Join("\n",plan.Notes),13.5,Berry,false,5,0));
    Add(Divider());Head("站位建议");Add(Tx(plan.Position,14,Ink));
    Add(Divider());Head("下一位对手");Add(Tx(plan.Risk,14,Ink));
+   AddCombat(Add,false);
    var gotoNext=PaperBtn("查看对手情报  ›",()=>NextRival(this,new()));gotoNext.Margin=new(0,10,0,4);Add(gotoNext);
+   if(LocalHabits() is {} habits){Add(Divider());Head("根据最近 "+habits.Count+" 局");Add(Tx(habits.Tip,14,Pine,true));}
   }else{
    Head("根据手牌和场上随从推荐");Add(Tx("按已持有的普通与金色随从统计，双种族会同时计入两个方向。",13,Tea));
    foreach(var route in plan.Routes){
@@ -161,7 +167,7 @@ public partial class MainWindow {
   if(piece.Shield||piece.Taunt||piece.Frozen)Add(Tx((piece.Shield?"圣盾   ":"")+(piece.Taunt?"嘲讽   ":"")+(piece.Frozen?"冻结":""),14,Pine,true,0,4));
   Add(Tx(card.Power!=""?card.Power:card.Text.Length==0?"本地卡库未收录额外效果。":card.Text,15,Ink));
   if(frame!=null&&game!=null){
-   var f=frame;
+   var f=VisibleFrame;
    var pick=plan?.Picks.FirstOrDefault(p=>p.Index<f.Shop.Length&&f.Shop[p.Index]==piece);
    if(pick!=null){Add(Divider());Add(Tx(pick.Label,15,Berry,true));Add(Tx(pick.Why,14,Ink,false,2));}
    if(card.Minion||card.Type=="BATTLEGROUND_SPELL"){
@@ -207,8 +213,10 @@ public partial class MainWindow {
  void QuestionPane(){
   void Add(UIElement e)=>Side.Children.Add(e);
   bool cloud=adviceSource!=AdviceSource.Local;
-  Add(Tx("问这一手怎么打",18,Pine,true,0,7));
+  bool staged=draft!=""&&seededQuestion==draft;
+  Add(Tx(staged?(draft.StartsWith("赛后复盘")?"请教练复盘评分":"请教练分析转型"):"问这一手怎么打",18,Pine,true,0,7));
   Add(Tx(cloud?"发送时会把选中的局面和问题交给模型，可能产生费用。":"离线分析不联网。可直接问购买、升本、站位或阵容。",13,Tea,false,0,10));
+  if(cloud&&prefs.ShareHabits&&LocalHabits() is {} memo)Add(Tx("将附上习惯摘要    "+memo.Text,12.5,Tea,false,0,9));
   var mode=new WrapPanel();
   void Mode(string name,AdviceSource target){
    var button=PaperBtn(name,()=>{
@@ -222,7 +230,7 @@ public partial class MainWindow {
   if(coach.AI)Mode("个人接口",AdviceSource.Personal);
   mode.IsEnabled=!waiting;Add(mode);
   if(adviceSource==AdviceSource.Member)Add(Tx(membership.Available&&membership.Current is {} info?info.Model+(info.Metered?"   余额 "+Nano(info.User.BalanceNano):"   "+MemberName(info.User.Tier)):"平台 AI 暂不可用，前往我的钱包刷新。",13,Pine,true,5));
-  var input=new TextBox{Text=draft,MaxLength=450,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,Height=86,Margin=new(0,11,0,8),VerticalContentAlignment=VerticalAlignment.Top,IsEnabled=!waiting};
+  var input=new TextBox{Text=draft,MaxLength=450,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,Height=staged?155:86,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new(0,11,0,8),VerticalContentAlignment=VerticalAlignment.Top,IsEnabled=!waiting};
   input.Background=B("#82FFF3D3");input.Foreground=B(Ink);input.CaretBrush=B(Ink);
   var chips=new WrapPanel();
   foreach(string q in new[]{"这步买谁？","要升本吗？","怎么站位？","阵容方向？","对手情况？"}){
@@ -245,8 +253,9 @@ public partial class MainWindow {
  }
  async void Ask(){
   if(waiting){asking?.Cancel();waiting=false;answer="已取消";RenderSide();return;}
-   if(frame==null||string.IsNullOrWhiteSpace(draft)||Reviewing||(adviceSource!=AdviceSource.Member&&!coach.Ready))return;
-  var selected=frame;var request=Request(draft.Trim());Stop();follow=false;DisplayStatus();
+   if(frame==null||Paused||string.IsNullOrWhiteSpace(draft)||Reviewing||(adviceSource!=AdviceSource.Member&&!coach.Ready))return;
+  var prompt=adviceSource!=AdviceSource.Local&&prefs.ShareHabits?Habits.Append(draft.Trim(),LocalHabits()):draft.Trim();
+  var selected=frame;var request=Request(prompt);Stop();DisplayStatus();
     waiting=true;answer=adviceSource!=AdviceSource.Local?"正在等待模型回答…":"正在分析…";RenderSide();RefreshOverlay();
   asking?.Cancel();var cts=asking=new();
   try{
@@ -260,6 +269,6 @@ public partial class MainWindow {
    if(!cts.IsCancellationRequested&&selected==frame)answer=reply;
   }catch(AccountError ex){if(!cts.IsCancellationRequested){answer=ex.Message;_ = RefreshProfile(false);}}
   catch{if(!cts.IsCancellationRequested)answer="请求失败，请检查服务设置，或改用离线分析。";}
-  finally{if(!cts.IsCancellationRequested&&selected==frame&&!closed){waiting=false;Identity();RenderSide();RefreshOverlay();}}
+  finally{if(!cts.IsCancellationRequested&&selected==frame&&!closed){waiting=false;Identity();RenderSide();RefreshOverlay();TryAutoReview();}}
  }
 }

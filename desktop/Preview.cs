@@ -56,6 +56,42 @@ public partial class MainWindow {
        await Shot(this,"wallet");
        Width=920;Height=640;await Shot(this,"wallet-small");Width=1320;Height=854;
        Navigate(0);
+       if(Environment.GetEnvironmentVariable("TAVERN_QA_DECISIONS")=="1"){
+        // Run only inside the loopback wallet fixture. Re-read every snapshot
+        // to catch charges from repeated polls and from returning to the shop.
+        var saved=(games,which,index,follow,modified,tail);
+        var test=new MatchData{Start="08:00:00",Sequence=987,Choosing=true};
+        test.Choices.Add(new(0,-1,"08:00:01",["TB_BaconShop_HERO_62","TB_BaconShop_HERO_35"]){Id="1"});
+        tail=null;follow=true;modified=DateTime.Now;games=[test];CoachTab(0);Choose(0);
+        SetMemberAuto(true);
+        if(Reviewing||DecisionAuto||pendingOptions?.Heroes!=true)throw new Exception($"Unconfirmed choice {Reviewing}/{DecisionAuto}/{pendingOptions?.Heroes}, {presence}");
+        SetMemberAuto(true,true);
+        async Task Decision(int calls,bool recommendation=true){
+         Choose(0);
+         await Wait(()=>!Reviewing,"Auto decision");
+         if((recommendation?autoAnswer!=expected:autoAnswer!="")||membership.Current?.User.BalanceNano!=10000000000L-fee*calls)
+          throw new Exception("Unexpected auto result or charge at "+calls+" "+autoAnswer);
+        }
+        await Decision(2);await Shot(this,"hero-ai");
+        test.Choosing=false;test.Hero="TB_BaconShop_HERO_62";
+        test.Frames.Add(new(1,1,3,"08:00:12",[new(1,"","BGS_115")],[],[]));
+        await Decision(3);
+        test.Frames.Add(test.Frames[0] with{Gold=2,Time="08:00:14"});await Decision(3);
+        test.Choosing=true;
+        test.Choices.Add(new(1,1,"08:00:19",["BGS_115","BGS_004"]){Id="2",Source="BG34_BlackMarket"});
+        await Decision(4);
+        test.Choices.Add(test.Choices[1] with{Id="3",Source="TB_BaconShop_Triples_01",PreviousPick="BGS_115"});
+        await Decision(5);await Shot(this,"choice-ai");
+        test.Choosing=false;await Decision(5,false);
+        test.InCombat=true;await Decision(5,false);
+        test.InCombat=false;test.Frames.Add(test.Frames[^1] with{Round=2,Time="08:01:00"});
+        await Decision(6);
+        test.Closed=true;await Decision(6,false);
+        if(!follow)throw new Exception("Lost live tracking");
+        SetMemberAuto(false);
+        (games,which,index,follow,modified,tail)=saved;
+        Choose(which);await Wait(()=>plan!=null,"Return to preview");
+       }
       }
     }
     await ExitAccount();
@@ -67,6 +103,11 @@ public partial class MainWindow {
    SetThrough(true);if(!passthrough)throw new Exception("Overlay lock");SetThrough(false);
    prefs.Compact=true;RefreshOverlay();await Shot(overlay!,"compact");overlay!.Close();
    CoachTab(1);await Shot(this,"builds");
+   if(prefs.Speak||prefs.ShareHabits)throw new Exception("Unexpected opt-in");
+   var pivot=Pivot.Plan(frame!);
+   AskPlan(pivot.Prompt);
+   if(pane!=3||draft!=pivot.Prompt||waiting)throw new Exception("Pivot draft was not staged for manual review");
+   await Shot(this,"pivot-question");draft=seededQuestion=answer="";CoachTab(1);
    if(frame!.Shop.Length>0){Inspect(frame.Shop[0]);await Shot(this,"detail");}
    CoachTab(2);await Shot(this,"counter");
    CoachTab(3);draft="这一步应该怎么买？";Ask();
@@ -75,6 +116,16 @@ public partial class MainWindow {
    await Shot(this,"chat");CoachTab(0);
    Navigate(1);await Shot(this,"opponents");
    Navigate(2);await Shot(this,"review");
+   if(game is {Closed:true,Truncated:false} completed){
+    var report=Debrief.Analyze(completed);
+    AskPlan(report.Prompt,true);
+    if(index!=completed.Frames.Count-1||!draft.Contains("赛后复盘")||waiting)throw new Exception("Post-game review should use final board without submitting");
+    await Shot(this,"score-question");draft=seededQuestion=answer="";CoachTab(0);
+   }
+   history=games.Where(x=>x.Frames.Count>0).Select(x=>new MatchIndex(Archive.Key(when,x),when,x.Hero,x.Frames[^1].Round,x.Frames.Count,x.Buys.Count,x.Truncated,x.Closed){
+    Place=x.Placement,Line=Pivot.Line(x.Frames[^1].Board)
+   }).ToList();
+   Navigate(6);await Shot(this,"career");history=null;
    Navigate(3);await Shot(this,"library");
    Navigate(4);await Shot(this,"settings");
    Navigate(0);
@@ -101,6 +152,7 @@ public partial class MainWindow {
     await Feed(3100);await Wait(()=>frame?.Round==1&&active&&plan!=null,"Recruit");
     await Feed(4610);await Wait(()=>frame?.Board.Length==1&&plan!=null,"Play from hand");
     await Feed(5758);await Wait(()=>game?.InCombat==true&&game.Fights.Count>=1,"Battle");
+    await Shot(this,"battle");Float(this,new());await Shot(overlay!,"battle-overlay");overlay!.Close();
     await Feed(6930);await Wait(()=>frame?.Round==2&&plan!=null,"New turn");
     await Feed(53530);await Wait(()=>pendingOptions!=null&&plan?.Choices.Length==3,"Discover");
     await Shot(this,"discover");

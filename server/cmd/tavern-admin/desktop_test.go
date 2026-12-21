@@ -42,16 +42,20 @@ func TestDesktopEndToEnd(t *testing.T) {
 				model = astra
 			}
 			response := "本地联调通过。已收到当前局面，测试模型为 " + model + "。"
+			want := []string{"这一步应该怎么买？", "开局选英雄", "最优先的一步", "时空扭曲", "三连发现", "最优先的一步"}
 			var count atomic.Int32
 			f.client.Transport = mockAPI(func(r *http.Request) (*http.Response, error) {
 				var v struct{ Model, Input string }
 				if e := json.NewDecoder(r.Body).Decode(&v); e != nil {
 					return nil, e
 				}
-				if v.Model != model || !strings.Contains(v.Input, "这一步应该怎么买？") || strings.Contains(v.Input, "牌桌测试员") || !strings.Contains(v.Input, "Board") {
+				i := int(count.Add(1)) - 1
+				if i >= len(want) || v.Model != model || !strings.Contains(v.Input, want[i]) || strings.Contains(v.Input, "牌桌测试员") || !strings.Contains(v.Input, "Board") {
 					t.Error("unexpected model or player input")
 				}
-				count.Add(1)
+				if (i == 1 || i == 3 || i == 4) && !strings.Contains(v.Input, "Options") {
+					t.Error("missing candidates")
+				}
 				b, _ := json.Marshal(data{"output_text": response, "usage": data{"input_tokens": 1000, "input_tokens_details": data{"cached_tokens": 200}, "output_tokens": 100, "total_tokens": 1100}})
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(b)))}, nil
 			})
@@ -72,11 +76,11 @@ func TestDesktopEndToEnd(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 75*time.Second)
 			defer cancel()
 			command := exec.CommandContext(ctx, exe, "--preview", dir)
-			command.Env = append(os.Environ(), "TAVERN_PLATFORM="+local, "TAVERN_QA_METERED=1", "TAVERN_QA_PLAYER=牌桌测试员", "TAVERN_QA_PASSWORD=Test-Account-2026", "TAVERN_QA_TIER="+tier, "TAVERN_QA_REPLY="+response)
+			command.Env = append(os.Environ(), "TAVERN_PLATFORM="+local, "TAVERN_QA_METERED=1", "TAVERN_QA_DECISIONS=1", "TAVERN_QA_PLAYER=牌桌测试员", "TAVERN_QA_PASSWORD=Test-Account-2026", "TAVERN_QA_TIER="+tier, "TAVERN_QA_REPLY="+response)
 			if e = command.Run(); e != nil {
 				t.Fatalf("WPF %v, inspect smoke.txt", e)
 			}
-			if count.Load() != 1 {
+			if int(count.Load()) != len(want) {
 				t.Fatalf("calls = %d", count.Load())
 			}
 			for _, file := range []string{"smoke.txt", "stream.txt"} {
@@ -91,11 +95,11 @@ func TestDesktopEndToEnd(t *testing.T) {
 			if tier == "premium" {
 				fee *= 2
 			}
-			if f.wallet() != 10_000_000_000-fee {
+			if f.wallet() != 10_000_000_000-fee*int64(len(want)) {
 				t.Fatal("incorrect debit")
 			}
 			var accepted int
-			if e = f.db.QueryRow("SELECT count(*) FROM usage WHERE tier=? AND model=? AND status=200", tier, model).Scan(&accepted); e != nil || accepted != 1 {
+			if e = f.db.QueryRow("SELECT count(*) FROM usage WHERE tier=? AND model=? AND status=200", tier, model).Scan(&accepted); e != nil || accepted != len(want) {
 				t.Fatalf("usage mismatch: %d %v", accepted, e)
 			}
 		})

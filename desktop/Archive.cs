@@ -7,10 +7,23 @@ using System.Security.Cryptography;
 namespace Tavern;
 
 record SavedMatch(DateTime When,MatchData Game);
-record MatchIndex(string Id,DateTime When,string Hero,int Round,int Count,int Bought,bool Cut,bool Ended);
+record MatchIndex(string Id,DateTime When,string Hero,int Round,int Count,int Bought,bool Cut,bool Ended){
+ public DateTime? Started {get;init;}
+ public int? Place {get;init;}
+ public string Line {get;init;}="";
+ public int? Score {get;init;}
+ public int GoldFlags {get;init;}
+ public int SpaceFlags {get;init;}
+ public int LossFlags {get;init;}
+}
 
 static class Archive {
  static string Root=>Path.Combine(Preferences.DirectoryPath,"Replays");
+ public static DateTime StartTime(DateTime written,string stamp){
+  if(!TimeSpan.TryParseExact(stamp,@"hh\:mm\:ss",System.Globalization.CultureInfo.InvariantCulture,out var time))return written;
+  var start=written.Date.Add(time);
+  return start>written?start.AddDays(-1):start;
+ }
  public static string Key(DateTime date,MatchData game){
   var signature=string.Join('/',date.ToString("yyyyMMdd"),game.Start,game.Hero,game.Sequence,game.Frames[0].Time,Catalog.List(game.Frames[0].Shop));
   return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(signature)))[..28];
@@ -19,10 +32,15 @@ static class Archive {
   if(game.Frames.Count==0)return;
   Directory.CreateDirectory(Root);
   string id=Key(date,game),prefix=Path.Combine(Root,id);
-  var meta=new MatchIndex(id,date,game.Hero,game.Frames[^1].Round,game.Frames.Count,game.Buys.Count,game.Truncated,game.Closed);
+  var meta=new MatchIndex(id,date,game.Hero,game.Frames[^1].Round,game.Frames.Count,game.Buys.Count,game.Truncated,game.Closed){Started=StartTime(date,game.Start)};
+  if(game.Closed&&!game.Truncated){
+   var recap=Debrief.Analyze(game);
+   meta=meta with {Place=game.Placement,Line=recap.Line,Score=recap.Score,GoldFlags=recap.GoldFlags,SpaceFlags=recap.SpaceFlags,LossFlags=recap.LossFlags};
+  }
   if(File.Exists(prefix+".json")){
    var prev=ReadIndex(prefix+".json");
-   if(prev!=null&&prev.Count>meta.Count)return;
+   if(prev!=null&&(prev.Count>meta.Count||prev.Count==meta.Count&&
+      (prev.Place!=null&&meta.Place==null||prev.Ended&&!meta.Ended)))return;
   }
   string tmp=prefix+"."+Environment.ProcessId+".tmp";
   using(var file=File.Create(tmp))
@@ -40,7 +58,7 @@ static class Archive {
  }
  public static List<MatchIndex> Read(){
   if(!Directory.Exists(Root))return [];
-  return Directory.GetFiles(Root,"*.json").Select(ReadIndex).OfType<MatchIndex>().OrderByDescending(x=>x.When).ToList();
+  return Directory.GetFiles(Root,"*.json").Select(ReadIndex).OfType<MatchIndex>().OrderByDescending(x=>x.Started??x.When).ToList();
  }
  public static SavedMatch Get(MatchIndex index){
   if(!index.Id.All(char.IsAsciiHexDigit))throw new InvalidDataException();
@@ -55,6 +73,12 @@ static class Archive {
   text.AppendLine($"# {Catalog.Name(game.Hero)}的酒馆手记").AppendLine();
   text.AppendLine($"{game.Start} 开局，共记录 {game.Frames.Count} 个招募局面，匹配 {game.Buys.Count(x=>x.Matched)} / {game.Buys.Count} 次购买。");
   if(game.Truncated)text.AppendLine("日志已达到上限，以下是截断前的部分记录。");
+  else if(game.Closed){
+   var recap=Debrief.Analyze(game);
+   if(game.Placement!=null)text.AppendLine($"最终第 {game.Placement} 名（{game.PlaceSource}）。");
+   if(recap.Score!=null)text.AppendLine($"节奏参考分 {recap.Score}/100。{Debrief.Rule}");
+   foreach(var x in recap.Events.Take(6))text.AppendLine($"- 第 {x.Round} 回合 · {x.Evidence}{x.Advice}");
+  }
   foreach(var group in game.Frames.GroupBy(x=>x.Round)){
    int round=group.Key;var f=group.Last();
    var buys=game.Buys.Where(x=>x.Frame>=0&&x.Frame<game.Frames.Count&&game.Frames[x.Frame].Round==round).Select(x=>Catalog.Name(x.Code));

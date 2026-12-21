@@ -27,7 +27,9 @@ record Checkout(string ID,string URL,int Amount,int Days);
 record LoginResponse(string Token);
 record BackendAnswer(string Model,string Tier,string Answer,int Elapsed,long FeeNano,long BalanceNano,long InputTokens,long CachedTokens,long OutputTokens);
 record Problem(string Error);
-sealed class AccountError(string message):Exception(message);
+sealed class AccountError(string message,bool busy=false):Exception(message){
+ public bool Busy {get;}=busy;
+}
 
 sealed class Membership:IDisposable {
  readonly HttpClient http;
@@ -77,7 +79,8 @@ sealed class Membership:IDisposable {
    if(!resp.IsSuccessStatusCode){
     if(resp.StatusCode==HttpStatusCode.Unauthorized&&token!="")Forget();
     var problem=await resp.Content.ReadFromJsonAsync<Problem>(cancellationToken:timeout.Token);
-    throw new AccountError(problem?.Error??"服务请求失败。");
+    throw new AccountError(problem?.Error??"服务请求失败。",
+       resp.StatusCode==HttpStatusCode.TooManyRequests&&problem?.Error=="请等待上一次分析完成");
    }
    var data=await resp.Content.ReadFromJsonAsync<T>(cancellationToken:timeout.Token);
    if(state!=generation||data==null)throw new AccountError("账号状态已更改，请重试。");
@@ -117,11 +120,11 @@ sealed class Membership:IDisposable {
  public Task<Orders> History(int page)=>Call<Orders>("orders?page="+page);
  public Task<Ledger> Movements(int page)=>Call<Ledger>("ledger?page="+page);
  public Task<Checkout> TopUp(string method,int amount,string requestId)=>Call<Checkout>("orders",new{Tier="topup",Method=method,RequestID=requestId,ExpectedAmount=amount});
- public async Task<string> Ask(object request,CancellationToken ct){
+ public async Task<string> Ask(object request,CancellationToken ct,string? requestId=null){
   if(!Available||Current is not {} p)throw new AccountError("请先登录并检查余额。");
   LastBill=null;
   var result=p.Metered?
-   await Call<BackendAnswer>("analyze",new{p.Quote,RequestID=Guid.NewGuid().ToString("N"),Turn=request},ct):
+   await Call<BackendAnswer>("analyze",new{p.Quote,RequestID=requestId??Guid.NewGuid().ToString("N"),Turn=request},ct):
    await Call<BackendAnswer>("coach",request,ct);
   if(Current is {} me&&me.User.ID==p.User.ID){
    walletVersion++;

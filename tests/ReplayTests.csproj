@@ -10,6 +10,7 @@
  <ItemGroup>
   <Compile Include="../desktop/Model.cs;../desktop/Reader.cs;../desktop/Strategy.cs;../desktop/Archive.cs" />
   <Compile Include="../desktop/LogSettings.cs;../desktop/GameLauncher.cs" />
+  <Compile Include="../desktop/Combat.cs;../desktop/Insights.cs;../desktop/VoiceCue.cs" />
   <EmbeddedResource Include="../desktop/cards.json" LogicalName="Tavern.cards.json" />
  </ItemGroup>
 </Project>

@@ -55,6 +55,11 @@ public partial class MainWindow {
   string power=Catalog.Find(current.Code).Power;
   if(power!="")body.Children.Add(Tx(power,14,Soft,false,11));
   if(current.Out)body.Children.Add(Tx("该英雄已淘汰。再次遇到此席位时可能是克尔苏加德的残影。",14,Honey,false,12));
+  var forecast=Vertical();
+  AddCombat(el=>forecast.Children.Add(el),true,active&&g.InCombat,current.Seat);
+  if(forecast.Children.Count>0){
+   var panel=Box(forecast,"#60323F35","#89744F",14);panel.Margin=new(0,12,3,0);body.Children.Add(panel);
+  }
   if(history.Length==0){
    body.Children.Add(Divider(20,18));
    body.Children.Add(Tx("还没有和这位对手交手",19,Honey,true));
@@ -89,7 +94,7 @@ public partial class MainWindow {
  void Timeline(){
   var file=Small("打开日志",()=>Open(this,new()));
   var export=Small("导出复盘",ExportSummary,true);export.IsEnabled=frame!=null;
-  Header("对局复盘","按回合回看招募、购买和发现记录。复盘报告仅含公开牌面与操作。",Horizontal(file,export));
+  Header("对局复盘","按回合回看招募、购买和发现记录。复盘报告仅含公开牌面与操作。",Horizontal(Small("我的战绩",()=>Navigate(6),true),file,export));
   var saved=Vertical(Tx("当前日志",16,Honey,true,0,10));
   for(int j=games.Count-1;j>=0;j--){
    int pos=j;var g=games[j];if(g.Frames.Count==0)continue;
@@ -100,10 +105,10 @@ public partial class MainWindow {
   saved.Children.Add(Divider(10,12));
   saved.Children.Add(Tx("本地存档",16,Honey,true,0,8));
   try{
-   var list=Archive.Read();
+   var list=preview==null?Archive.Read():[];
    if(list.Count==0||preview!=null)saved.Children.Add(Tx("开启自动存档后，即使炉石清理了日志，也能在这里回看。",13,Soft));
    if(preview==null)foreach(var meta in list){
-    var item=MatchButton(meta.Hero,$"{meta.When:MM/dd HH:mm}",meta.Round,meta.Bought,meta.Cut,false,()=>OpenArchive(meta));saved.Children.Add(item);
+    var item=MatchButton(meta.Hero,$"{meta.Started??meta.When:MM/dd HH:mm}",meta.Round,meta.Bought,meta.Cut,false,()=>OpenArchive(meta));saved.Children.Add(item);
    }
   }catch{saved.Children.Add(Tx("暂时无法读取本地存档。",13,Soft));}
   var events=Vertical();
@@ -111,6 +116,7 @@ public partial class MainWindow {
    var g=game;
    events.Children.Add(Split(Tx($"{Catalog.Name(g.Hero)}    {g.Frames.Count} 个局面    {g.Buys.Count(b=>b.Matched)} / {g.Buys.Count} 次购买匹配",17,Honey,true),Small("回到牌桌",()=>Navigate(0))));
    if(g.Truncated)events.Children.Add(Tx("日志达到上限。后续未写入的回合不计入本次复盘。",13,Soft,false,6));
+   if(g.Closed||g.Truncated)events.Children.Add(MatchReview(g));
    foreach(var c in g.Choices.Where(c=>c.Round==0))
     events.Children.Add(Tx("英雄候选    "+string.Join("、",c.Options.Select(Catalog.Name)),14,Mint,false,8));
    foreach(var set in g.Frames.GroupBy(f=>f.Round)){
@@ -131,7 +137,19 @@ public partial class MainWindow {
      entry.Children.Add(w);
     }
     foreach(var c in g.Choices.Where(c=>c.Round==round))entry.Children.Add(Tx("曾经可选    "+string.Join("、",c.Options.Select(Catalog.Name)),13,Mint,false,5));
-    if(g.Fights.TryGetValue(round,out var fight))entry.Children.Add(Tx("交战    "+Catalog.Name(fight.Hero)+$"    见到 {fight.Observed.Length} 个随从",13,Cream,false,5));
+    if(g.Fights.TryGetValue(round,out var fight)){
+     entry.Children.Add(Tx("交战    "+Catalog.Name(fight.Hero)+$"    见到 {fight.Observed.Length} 个随从",13,Cream,false,5));
+     if(fight.Started&&fight.Lineup.Length>0&&!active){
+      var local=Tx("",13,Mint,false,4);
+      var calc=Small("推演这场战斗",()=>{
+       var outcome=simulation.Evaluate(g,finish,true);
+       local.Text=(outcome.Estimate==null?"":outcome.Estimate.Summary+"    ")+outcome.Note+"\n"+outcome.Warning+
+        (outcome.Estimate!=null?"\n"+Threat.Limits:"");
+      });
+      calc.HorizontalAlignment=HorizontalAlignment.Left;calc.Margin=new(0,8,0,0);
+      entry.Children.Add(calc);entry.Children.Add(local);
+     }
+    }
     var row=Box(entry,round==frame.Round?"#5543766C":"#60291C1D",round==frame.Round?"#579988":"#755634",13);
     row.Margin=new(0,12,6,0);events.Children.Add(row);
    }

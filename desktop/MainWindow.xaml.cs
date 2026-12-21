@@ -66,7 +66,7 @@ public partial class MainWindow:Window {
   };
   Closed+=delegate{
    closed=true;poller.Stop();Stop();CancelWork();ReleaseHotkeys();overlay?.Close();coach.Dispose();
-    DisposeTray();membership.Dispose();if(preview==null)prefs.Save();
+    speaker.Dispose();DisposeTray();membership.Dispose();if(preview==null)prefs.Save();
   };
  }
  async Task StartCoach(){
@@ -114,10 +114,10 @@ public partial class MainWindow:Window {
   string[] names=["酒馆牌桌","对手情报","对局复盘","卡牌图鉴"];
   string[] marks=["\uE7FC","\uE716","\uE81C","\uE8F1"];
   for(int i=0;i<names.Length;i++){
-   int n=i;var color=i==page?Honey:"#DECAB3";
+   int n=i;var color=i==page||page==6&&i==2?Honey:"#DECAB3";
    var icon=Glyph(marks[n],16,color);icon.Margin=new(0,1,7,0);
    var b=Act(Horizontal(icon,One(names[n],16,color,i==page)),()=>Navigate(n));b.Style=(Style)FindResource("Nav");
-   if(i==page){b.BorderBrush=B("#F6BC62");b.Background=Fade("#0050331D","#99553826");}
+   if(i==page||page==6&&i==2){b.BorderBrush=B("#F6BC62");b.Background=Fade("#0050331D","#99553826");}
    Tabs.Children.Add(b);
   }
   Table.Visibility=page==0?Visibility.Visible:Visibility.Collapsed;
@@ -130,6 +130,7 @@ public partial class MainWindow:Window {
    case 3:Library();break;
    case 4:SettingsPage();break;
    case 5:MemberPage();break;
+   case 6:CareerPage();break;
   }
  }
  void Settings(object sender,RoutedEventArgs e)=>Navigate(page==4?0:4);
@@ -166,7 +167,8 @@ public partial class MainWindow:Window {
   ((UIElement)SideScroll.Parent).Visibility=Visibility.Hidden;
   Table.Children[1].Visibility=Visibility.Hidden;
   WelcomeTitle.Text=title;WelcomeText.Text=message;ChoiceStrip.Children.Clear();
-  if(picking?.Choices.LastOrDefault() is Choice choice){
+  HeroReview.Children.Clear();
+  if(picking?.Choosing==true&&picking.Choices.LastOrDefault() is {Heroes:true} choice){
    foreach(string code in choice.Options){
     var el=Vertical(Portrait(code,66),One(Catalog.Name(code),13,Honey,true,110));
     el.Margin=new(3,14,3,0);((TextBlock)el.Children[1]).TextAlignment=TextAlignment.Center;
@@ -193,12 +195,26 @@ public partial class MainWindow:Window {
    review.Margin=new(0,14,0,0);ChoiceStrip.Children.Add(review);
   }
  }
+ bool IsLive(MatchData match)=>follow&&!archived&&manual==null&&which==games.Count-1
+    &&!match.Closed&&!match.Truncated&&(DateTime.Now-modified).TotalSeconds is >=-5 and <=150;
+ void Opening(MatchData match){
+  var choice=IsLive(match)&&match.Choosing&&!match.InCombat&&match.Choices.LastOrDefault() is {Heroes:true} c?c:null;
+  if(choice!=null&&pendingOptions==choice&&active){TryAutoReview();return;}
+  if(choice==null){
+   Empty(match.Closed?"本局已结束":"等待第一轮招募","出现可用牌面后，手记会自动更新。",match);
+   ChoiceStrip.Children.Clear();
+   return;
+  }
+  Empty("选择英雄","结合英雄技能，决定第一轮的打法。",match);
+  active=true;pendingOptions=choice;presence=choice.Kind;Dot.Fill=B(Mint);
+  RefreshReview();TryAutoReview();
+ }
  void DisplayStatus(){
   if(frame==null||game==null)return;
   bool latest=follow&&!archived&&manual==null&&which==games.Count-1&&index==game.Frames.Count-1;
-  active=latest&&!game.Closed&&!game.Truncated&&(DateTime.Now-modified).TotalSeconds is >=-5 and <=150;
+  active=IsLive(game)&&index==game.Frames.Count-1;
   bool combat=active&&game.InCombat;
-  presence=archived?"历史存档":manual!=null?"导入回放":!follow?"回看中":game.Truncated?"日志已截断":game.Closed?"本局已结束":!active?"最近一局":combat?"战斗中":game.Choosing?"选择中":"实时招募";
+  presence=archived?"历史存档":manual!=null?"导入回放":!follow?"回看中":game.Truncated?"日志已截断":game.Closed?"本局已结束":!active?"最近一局":combat?"战斗中":game.Choosing?game.Choices.LastOrDefault()?.Kind??"选择中":game.WaitingForShop?"等待招募":"实时招募";
   Status.Text=game.Truncated?"日志已截断   ·   仅供回放":presence+(combat?"   ·   展示最近一次招募":active?"   ·   自动跟踪":"   ·   回放");
   Dot.Fill=B(active?Mint:"#E2AB5F");
   Foot.Text=warning.Length>0?warning:$"{when:MM/dd}   {game.Start} 开局      购买匹配 {game.Buys.Count(x=>x.Matched)} / {game.Buys.Count}      "+(membership.Available?"平台 AI 可用":coach.Ready?coach.AI?"自带模型已配置":"离线教练":"本地教练未启动");
@@ -215,14 +231,16 @@ public partial class MainWindow:Window {
   Older.IsEnabled=which>0;Newer.IsEnabled=which+1<games.Count;
  }
  readonly Dictionary<string,string> written=[];
- void Persist(List<MatchData> list,DateTime date){
-  if(!prefs.Archive||preview!=null)return;
+ bool Persist(List<MatchData> list,DateTime date){
+  if(!prefs.Archive||preview!=null)return false;
+  bool updated=false;
   foreach(var g in list.Where(g=>g.Frames.Count>0)){
-   var id=Archive.Key(date,g);string signature=$"{g.Frames.Count}/{g.Buys.Count}/{g.Fights.Count}/{g.Truncated}/{g.Closed}/{g.Choices.Count}";
+   var id=Archive.Key(date,g);string signature=$"{g.Frames.Count}/{g.Buys.Count}/{g.Fights.Count}/{g.Truncated}/{g.Closed}/{g.Choices.Count}/{g.Placement}/{g.PlaceSource}";
    if(written.GetValueOrDefault(id)==signature)continue;
-   try{Archive.Put(date,g);written[id]=signature;}
+   try{Archive.Put(date,g);written[id]=signature;updated|=g.Closed;}
    catch{warning="存档写入失败，请检查本地可用空间。";}
   }
+  return updated;
  }
  async void Poll(){
   if(closed||archived)return;
@@ -252,9 +270,8 @@ public partial class MainWindow:Window {
    var fresh=await Task.Run(local.Pump);
    if(local!=tail||operation!=epoch||closed)return;
    if(fresh==null){
-    bool was=active;DisplayStatus();if(was!=active){
-     if(pendingOptions!=LiveOptions())ShowStep(index);
-     RefreshOverlay();
+    if((active||pendingOptions!=null||reviewLive)&&game!=null&&!IsLive(game)){
+     if(frame==null)Opening(game);else ShowStep(index);
     }
     return;
    }
@@ -265,8 +282,9 @@ public partial class MainWindow:Window {
     else Empty("等待酒馆战棋","已找到 Power.log，进入单人酒馆战棋后将自动显示牌桌。");
     return;
    }
-   await Task.Run(()=>Persist(fresh,date));
+   bool refreshStats=await Task.Run(()=>Persist(fresh,date));
    if(local!=tail||operation!=epoch||closed)return;
+   if(refreshStats)history=null;
    games=fresh;
    int n=follow?games.Count-1:Math.Min(which,games.Count-1);
    Choose(n);
@@ -281,10 +299,8 @@ public partial class MainWindow:Window {
   if(n<0||n>=games.Count)return;
   var old=game;which=n;game=games[n];
   if(LimitReached){PauseForLogLimit();return;}
-  if(game.Frames.Count==0){
-   Empty("选择英雄","候选英雄来自当前日志。选择后等待第一轮招募。",game);return;
-  }
-  if(old?.Start!=game.Start||old.Sequence!=game.Sequence){seat=0;ClearReview();autoMark="";inspected=null;}
+  if(old?.Start!=game.Start||old.Sequence!=game.Sequence){seat=0;ClearReview();autoMark="";inspected=null;pendingOptions=null;combatVersion=0;shownPlace=null;}
+  if(game.Frames.Count==0){Opening(game);return;}
   ignore=true;Seek.Maximum=game.Frames.Count-1;ignore=false;
   ShowStep(follow?game.Frames.Count-1:index);
  }
@@ -294,10 +310,12 @@ public partial class MainWindow:Window {
   var old=frame;frame=f;
   EmptySurface.Visibility=Visibility.Collapsed;PlaySurface.Visibility=Visibility.Visible;
   ((UIElement)SideScroll.Parent).Visibility=Visibility.Visible;Table.Children[1].Visibility=Visibility.Visible;
+  string previous=presence;
   DisplayStatus();
+  var options=LiveOptions();
   Back.IsEnabled=index>0;Next.IsEnabled=index+1<game.Frames.Count;Play.IsEnabled=game.Frames.Count>1;
-  ignore=true;Seek.Value=index;ignore=false;Step.Text=$"{index+1} / {game.Frames.Count}";Clock.Text=f.Time;
-  RoundName.Text=$"第 {f.Round} 回合";
+  ignore=true;Seek.Value=index;ignore=false;Step.Text=$"{index+1} / {game.Frames.Count}";Clock.Text=options?.Time??f.Time;
+  RoundName.Text=$"第 {options?.Round??f.Round} 回合";
   Rounds.Children.Clear();
   var rounds=game.Frames.Select(x=>x.Round).Distinct().ToArray();
   var first=Math.Clamp(Array.IndexOf(rounds,f.Round)-5,0,Math.Max(0,rounds.Length-12));
@@ -306,27 +324,40 @@ public partial class MainWindow:Window {
    var b=Small(r.ToString(),()=>Jump(ix),false,$"第 {r} 回合   {game.Frames[ix].Time}");
    b.MinWidth=32;b.Height=30;b.Padding=new(6,2,6,2);b.Margin=new(0,0,5,0);
    b.Background=B("#3D2826");b.BorderBrush=B("#735039");
-   if(f.Round==r){b.Background=(Brush)FindResource("Gold");b.Foreground=B("#382017");b.FontWeight=FontWeights.Bold;}
+   if((options?.Round??f.Round)==r){b.Background=(Brush)FindResource("Gold");b.Foreground=B("#382017");b.FontWeight=FontWeights.Bold;}
    Rounds.Children.Add(b);
   }
   bool changed=!ReferenceEquals(f,old);
-  bool optionsChanged=pendingOptions!=LiveOptions();
-  if(changed||optionsChanged){
+  bool optionsChanged=pendingOptions!=options;
+  var fight=game.InCombat?game.Fights.GetValueOrDefault(f.Round):null;
+  int nextCombat=fight==null?0:HashCode.Combine(fight.Started,fight.Lineup.Length,fight.Seen.Length,fight.Seat);
+  bool combatChanged=nextCombat!=combatVersion;
+  bool resultChanged=shownPlace!=game.Placement||previous!=presence;
+  combatVersion=nextCombat;shownPlace=game.Placement;
+  pendingOptions=options;
+  if(changed||optionsChanged||previous!=presence){
+   if(seededQuestion!=""&&draft==seededQuestion&&(changed||optionsChanged))draft=seededQuestion="";
    planning?.Cancel();asking?.Cancel();waiting=false;answer="";plan=null;planError="";inspected=null;
-   if(old?.Round!=f.Round||!active)ClearReview();
-   pendingOptions=LiveOptions();RenderTable();RenderSide();Analyze();
+   if(old?.Round!=f.Round||!active||optionsChanged||Paused)ClearReview();
+   RenderTable();RenderSide();if(!Paused)Analyze();
   }
-  if(page==1&&changed)Opponents();
-  if(page==2&&changed&&!playback.IsEnabled)Timeline();
+  if(combatChanged&&Paused)RenderSide();
+  if(page==1&&(changed||combatChanged||resultChanged))Opponents();
+  if(page==2&&(changed||resultChanged)&&!playback.IsEnabled)Timeline();
+  if(page==6&&resultChanged)CareerPage();
   if((!active||game.Closed||game.Truncated||!follow)&&reviewLive){ClearReview();RenderSide();}
   RefreshOverlay();TryAutoReview();
   if(index==game.Frames.Count-1)Stop();
  }
  Choice? pendingOptions;
- Choice? LiveOptions()=>active&&game?.Choosing==true&&game.Choices.LastOrDefault() is Choice c&&c.Options.Length>0?c:null;
- object Request(string question="")=>Coach.Payload(frame!,game!.Hero,game.Encounter(frame!.NextSeat,frame.Round),question,pendingOptions?.Options);
+ Choice? LiveOptions()=>active&&game is {Choosing:true,InCombat:false}&&game.Choices.LastOrDefault() is {Heroes:false,Options.Length:>0} c?c:null;
+ Frame VisibleFrame=>pendingOptions?.Context(frame)??frame!;
+ object Request(string question=""){
+  var f=VisibleFrame;
+  return Coach.Payload(f,pendingOptions?.Heroes==true?"":game!.Hero,pendingOptions==null?game!.Encounter(f.NextSeat,f.Round):null,question,pendingOptions?.Options);
+ }
  async void Analyze(){
-  if(frame==null)return;
+  if(frame==null||Paused)return;
   planning?.Cancel();var cts=planning=new();var f=frame;
   try{
    if(!coach.Ready)throw new IOException();
@@ -338,7 +369,7 @@ public partial class MainWindow:Window {
    plan=null;planError="教练服务未连接。请确认 coach.exe 和 Tavern.exe 位于同一目录。";
   }
   UpdateRows();if(!waiting)RenderSide();RefreshOverlay();
-  TryAutoReview();
+  TryAutoReview();SpeakDecision();
  }
  void Jump(int i){Stop();follow=false;ShowStep(i);}
  void Open(object s,RoutedEventArgs e){

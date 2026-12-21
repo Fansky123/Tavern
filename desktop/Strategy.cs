@@ -51,7 +51,7 @@ static class Strategy {
   if(seen.Length==0||mine.Length==0)return "目前缺少可对比的公开场面。";
   int shields=seen.Count(c=>c.Shield);
   string s=shields>=2?"对面当时有多张圣盾，可先用低攻随从破盾。":
-   seen.Any(c=>Catalog.Find(c.Code).Text.Contains("相邻"))?"对面曾有相邻伤害，把重要随从与嘲讽隔开。":
+   seen.Any(c=>Catalog.Find(c.Code).Text is string t&&t.Contains("相邻")&&t.Contains("伤害")&&t.Contains("攻击"))?"对面曾有相邻伤害，把重要随从与嘲讽隔开。":
    seen.Any(c=>c.Taunt)?"优先检查先攻随从能否处理上次的嘲讽。":"对面当时没有明显的嘲讽保护，注意保护自己的成长核心。";
   var wall=seen.Where(x=>x.Taunt&&x.Health>0).OrderByDescending(x=>x.Health).FirstOrDefault();
   if(wall!=null){

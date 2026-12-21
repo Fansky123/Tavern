@@ -5,6 +5,64 @@ if(OperatingSystem.IsWindows()){
  Console.WriteLine("Game launcher checks passed");
 }
 if(args is ["--launcher"])return;
+static void CheckDecisions(){
+ var reader=new Reader();
+ void Line(string method,string body)=>reader.Read($"D 11:15:21.0000000 GameState.{method}() - {body}");
+ void Power(string body)=>Line("DebugPrintPower",body);
+ void Offer(string body)=>Line("DebugPrintEntityChoices",body);
+ string Entity(int id,string card)=>$"[entityName=card id={id} zone=SETASIDE zonePos=1 cardId={card} player=1]";
+ Power("CREATE_GAME");
+ Power("Player EntityID=5 PlayerID=1");
+ Power("Player EntityID=6 PlayerID=2");
+ Power("tag=BACON_DUMMY_PLAYER value=1");
+ var g=reader.Current!;
+ Offer("id=1 ChoiceType=GENERAL");
+ Offer("Entities[0]="+Entity(11,"TB_BaconShop_HERO_62"));
+ reader.Commit(false);
+ if(g.Choosing||g.Choices.Count!=0)throw new Exception("Partial choices leaked");
+ Offer("Entities[1]="+Entity(12,"TB_BaconShop_HERO_35"));
+ Line("ChoiceCardMgr","ready");
+ if(!g.Choosing||g.Choices.Single() is not {Heroes:true,Options.Length:2} heroes||heroes.Context(null).Shop.Length!=0)throw new Exception("Hero choices");
+ var snapshot=g.Snapshot();
+ Line("SendChoices","id=1");
+ if(!g.WaitingForShop||g.Choosing||!snapshot.Choosing)throw new Exception("Hero selection not cleared");
+ Power("TAG_CHANGE Entity=GameEntity tag=TURN value=1");
+ Power("TAG_CHANGE Entity=Local tag=TURN value=1");
+ Power("TAG_CHANGE Entity=GameEntity tag=TURN value=11");
+ Power("TAG_CHANGE Entity=Local tag=TURN value=6");
+ void Present(int id,string source){
+  Offer("id="+id);
+  Offer("Source="+Entity(15,source));
+  Offer("Entities[0]="+Entity(21,"BGS_115"));
+  Offer("Entities[1]="+Entity(22,"BGS_004"));
+  Line("ChoiceCardMgr","ready");
+ }
+ var previous=new Frame(5,3,0,"11:13:00",[new(1,"1","A")],[new(1,"2","B")],[new(1,"3","C")]);
+ g.Frames.Add(previous);
+ Present(2,"BG34_BlackMarket");Present(2,"BG34_BlackMarket");
+ if(!g.Choosing||g.Choices.Count!=2||g.Choices[^1].Kind!="时空扭曲")throw new Exception("Duplicate event");
+ var choice=g.Choices[^1].Context(previous);
+ if(choice is not {Round:6,Gold:null,Shop.Length:0,Board.Length:1,Hand.Length:1})throw new Exception("Stale shop in decision");
+ Line("SendChoices","id=2");
+ Line("SendChoices","m_chosenEntities[0]="+Entity(21,"BGS_115"));
+ Present(2,"BG34_BlackMarket");
+ if(g.Choosing)throw new Exception("Reopened confirmed choice");
+ Present(3,"TB_BaconShop_Triples_01");
+ Line("DebugPrintEntitiesChosen","id=2");
+ if(!g.Choosing||g.Choices.Count!=3||g.Choices[^1].Key==g.Choices[^2].Key||g.Choices[^1] is not {Kind:"三连发现",PreviousPick:"BGS_115"})throw new Exception("Lost second selection");
+ Line("DebugPrintEntitiesChosen","id=3");
+ if(g.Choosing||!g.WaitingForShop)throw new Exception("Expected a fresh shop");
+ Line("DebugPrintOptions","id=6");
+ Line("DebugPrintOptions","option 0 "+Entity(24,"BGS_115").Replace("SETASIDE","PLAY").Replace("player=1","player=2"));
+ reader.Commit();
+ if(g.WaitingForShop||g.Frames[^1].Round!=6)throw new Exception("Recruitment did not resume");
+ Power("TAG_CHANGE Entity=GameEntity tag=TURN value=12");
+ if(!g.InCombat||g.Choosing)throw new Exception("Combat");
+ Console.WriteLine("Split, duplicate and consecutive decisions, choice context, returning to shop and combat OK");
+}
+CheckDecisions();
+InsightTests.Check();
+if(args is ["--insights"])return;
 var all=new List<MatchData>();
 foreach(string path in args.Skip(1)){
  var reader=new Tail(path);
@@ -12,6 +70,7 @@ foreach(string path in args.Skip(1)){
  if(games.Count==0)throw new Exception("Empty test log");
  if(reader.Pump()!=null)throw new Exception("Unchanged input");
  foreach(var game in games){
+  InsightTests.Inspect(game);
   var f=game.Frames.Last();
   Console.WriteLine($"{game.Hero} R{f.Round} {game.Frames.Count} steps, buys {game.Buys.Count(x=>x.Matched)}/{game.Buys.Count}, fights {game.Fights.Values.Count(x=>x.Lineup.Length>0)}/{game.Fights.Count}, choices {game.Choices.Count} next {f.Next?.Code}, HP {f.Life}+{f.Armor}, {f.Rivals.Length} rivals");
   if(game.Frames.Any(x=>x.Board.Select(y=>y.Pos).Distinct().Count()!=x.Board.Length))throw new Exception("Duplicate slot");

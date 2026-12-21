@@ -54,6 +54,7 @@ public partial class MainWindow{
   CancelWork();adviceSource=AdviceSource.Local;showPassword=regMode=false;
   autoMark=answer=autoAnswer="";loadedOrders=null;movements=null;historyVersion++;paymentWatch++;purchaseIds.Clear();orderPage=1;Identity();
   if(frame!=null){RenderSide();RefreshOverlay();if(plan==null)Analyze();}
+  else RefreshReview();
  }
  async Task ExitAccount(){
   try{await membership.Logout();accountMessage="已退出登录。";}catch{accountMessage="已从本机退出登录。后台会话可能尚未撤销。";}
@@ -67,7 +68,7 @@ public partial class MainWindow{
    actions.Children.Add(Small("退出登录",async()=>await ExitAccount()));
   }
   actions.Children.Add(Small("返回牌桌",()=>Navigate(0)));
-  Header("我的钱包","平台 AI 按实际 Token 计费。离线教练、记牌和复盘免费。",actions);
+  Header("我的钱包","与焰镜共用账号和余额，平台 AI 按实际 Token 计费。",actions);
   if(accountMessage!="")StageTop(Tx(accountMessage,14,Honey,false,0,10));
   var left=Vertical();var right=Vertical();
   void L(UIElement x)=>left.Children.Add(x);
@@ -132,7 +133,9 @@ public partial class MainWindow{
     L(Divider(13,13));
     var auto=new CheckBox{IsChecked=MemberAuto,IsEnabled=membership.Available||MemberAuto,Content=Tx("每轮招募自动分析一次",14,Cream),VerticalContentAlignment=VerticalAlignment.Center};
     auto.Click+=(_,_)=>{ToggleMemberAuto(this);auto.IsChecked=MemberAuto;};L(auto);
-    L(Tx(p.Metered?"发送公开牌面，按实际 Token 扣费。切换模型或调价后需重新确认。":"自动分析仅在实时招募时启用。",13,Soft,false,6,10));
+    var decisions=new CheckBox{IsChecked=DecisionAuto,IsEnabled=MemberAuto&&(membership.Available||DecisionAuto),Content=Tx("选英雄、时空扭曲和发现时也自动分析",14,Cream),VerticalContentAlignment=VerticalAlignment.Center,Margin=new(0,8,0,0)};
+    decisions.Click+=(_,_)=>{ToggleDecisionAuto(this);decisions.IsChecked=DecisionAuto;};L(decisions);
+    L(Tx(p.Metered?"发送公开牌面，按实际 Token 扣费。每次选牌单独计费，普通刷新不自动调用。切换模型或调价后需重新确认。":"每次选牌额外使用一次额度。仅在对局中自动分析。",13,Soft,false,6,10));
     if(!p.AI)L(Tx("平台 AI 暂时关闭。",13,Honey,false,3,6));
     else if(p.Metered&&member.BalanceNano==0)L(Tx("充值后即可使用平台 AI。",13,Honey,false,3,6));
     L(Act("修改密码",()=>{showPassword=true;MemberPage();},true));
@@ -169,7 +172,7 @@ public partial class MainWindow{
    if(!p.Metered)return One("待解锁",13,Soft);
    var choose=Small("切换",async()=>{
     if(Reviewing||waiting){accountMessage="请等当前分析结束后切换模型。";MemberPage();return;}
-    if(MemberAuto&&MessageBox.Show(this,"切换模型将关闭每轮自动分析，确认新模型单价后可重新开启。","切换模型",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return;
+    if(MemberAuto&&MessageBox.Show(this,"切换模型将关闭自动分析，确认新模型单价后可重新开启。","切换模型",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return;
     if(membership.Current?.User.ID!=p.User.ID)return;
     try{
      if(MemberAuto)SetMemberAuto(false);
@@ -192,7 +195,7 @@ public partial class MainWindow{
     }
    }else if(movements!=null){
     foreach(var m in movements.Items){
-     string title=m.Kind switch{"usage"=>m.Model??"平台 AI","gift"=>"赠送余额","recharge"=>"充值到账",_=>"余额变动"};
+     string title=m.Kind switch{"usage"=>(m.Note=="焰镜"?"焰镜":"酒馆手记")+" · "+(m.Model??"平台 AI"),"gift"=>"赠送余额","recharge"=>"充值到账",_=>"余额变动"};
      var label=Vertical(Tx(title+"    "+LocalTime(m.Created),13,Cream,true));
      if(m.Kind=="usage"){
       label.Children.Add(Tx($"输入 {m.InputTokens}（含缓存 {m.CachedTokens}）　输出 {m.OutputTokens}",12.5,Soft,false,3));

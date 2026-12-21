@@ -31,10 +31,16 @@ class Preferences {
  public bool MinimizeToTray {get;set;}=true;
  public bool CloseToTray {get;set;}
  public string MemberAutoFor {get;set;}="";
+ public string DecisionAutoFor {get;set;}="";
+ public string LastMemberChoice {get;set;}="";
  public string LastMemberTurn {get;set;}="";
  public static string Fingerprint(string value)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
  public string AccountKey(long id)=>Fingerprint(Platform.TrimEnd('/')+"|"+id);
  public bool Archive {get;set;}=true;
+ public bool Remember {get;set;}=true;
+ public bool ShareHabits {get;set;}
+ public DateTime ForgetBefore {get;set;}
+ public bool Speak {get;set;}
  [System.Text.Json.Serialization.JsonIgnore] public string SessionKey {get;set;}="";
  [System.Text.Json.Serialization.JsonIgnore] public bool AutoAI {get;set;}
  public static string DirectoryPath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TavernCompanion");
@@ -90,10 +96,10 @@ sealed class Coach:IDisposable {
  public static object Payload(Frame f,string hero,Fight? opponent,string question,string[]? options){
   object CardInfo(Piece p){
    var c=Catalog.Find(p.Code);
-   return new{c.Name,c.Text,c.Type,c.Golden,c.Tier,Race=c.Races,Attack=p.Attack??c.Attack??0,Health=p.Health??c.Health??0,
+   return new{c.Name,Text=c.Type=="HERO"&&c.Power!=""?c.Power:c.Text,c.Type,c.Golden,c.Tier,Race=c.Races,Attack=p.Attack??c.Attack??0,Health=p.Health??c.Health??0,
       Cost=c.Minion?c.Cost:p.Cost??c.Cost,p.Shield,p.Taunt};
   }
-  return new{f.Round,f.Gold,f.Tier,f.LevelCost,f.RollCost,f.Life,f.Armor,f.Alternate,Hero=Catalog.Name(hero)+" "+Catalog.Find(hero).Power,
+  return new{f.Round,f.Gold,f.Tier,f.LevelCost,f.RollCost,f.Life,f.Armor,f.Alternate,Hero=hero==""?"":Catalog.Name(hero)+" "+Catalog.Find(hero).Power,
     Shop=f.Shop.Select(CardInfo),Board=f.Board.Select(CardInfo),Hand=f.Hand.Select(CardInfo),
     Opponent=f.Next==null?"":Catalog.Name(f.Next.Code),LastMet=opponent?.Round??0,Enemy=opponent?.Observed.Select(CardInfo)??[],
     Options=(options??[]).Select((id,i)=>CardInfo(new(i+1,"",id))),Question=question};
